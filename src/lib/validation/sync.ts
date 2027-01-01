@@ -198,6 +198,43 @@ const syncTargetHistoryPayload = z.object({
   new_rate_kg_per_week: z.number().finite().min(0).max(1.5).nullable().optional(),
 }).passthrough();
 
+const syncWeeklyPlanPayload = z.object({
+  id: idString,
+  days: z
+    .array(
+      z.object({
+        day: z.string().min(1).max(64),
+        label: z.string().max(100),
+        exercises: z
+          .array(
+            z.object({
+              id: idString,
+              exercise_id: z.string().max(128),
+              exercise_name: z.string().max(200),
+              sets: z.number().int().min(0).max(50),
+              reps: z.string().max(20),
+              notes: z.string().max(500),
+            })
+          )
+          .max(60),
+      })
+    )
+    .max(60),
+  prs: z
+    .array(
+      z.object({
+        id: idString,
+        exercise_id: z.string().max(128),
+        exercise_name: z.string().max(200),
+        weight_kg: z.number().finite().min(0).max(2000),
+        reps: z.number().int().min(0).max(10000),
+        date: z.string().max(32),
+        notes: z.string().max(500),
+      })
+    )
+    .max(500),
+});
+
 export const SYNC_PAYLOAD_SCHEMAS = {
   profile: syncProfilePayload,
   foodItem: syncFoodItemPayload,
@@ -211,6 +248,7 @@ export const SYNC_PAYLOAD_SCHEMAS = {
   recipe: syncRecipePayload,
   recipeIngredient: syncRecipeIngredientPayload,
   targetHistory: syncTargetHistoryPayload,
+  weeklyPlan: syncWeeklyPlanPayload,
 } as const;
 
 const syncPushEventSchema = z.object({

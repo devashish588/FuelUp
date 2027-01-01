@@ -56,7 +56,7 @@ export const DEFAULT_PLAN: DayPlan[] = [
   { day: 'sunday', label: 'Rest Day', exercises: [] },
 ];
 
-function persistPlan(ownerId: string | null, weeklyPlan: DayPlan[], prs: PR[], onError: (m: string) => void) {
+function persistPlan(ownerId: string | null, weeklyPlan: DayPlan[], prs: PR[], onError: (m: string) => void, sync = true) {
   if (!ownerId) return;
   writeThrough(
     saveWeeklyPlan(ownerId, {
@@ -64,7 +64,7 @@ function persistPlan(ownerId: string | null, weeklyPlan: DayPlan[], prs: PR[], o
       days: weeklyPlan.map((d) => ({ ...d, day: d.day as string })),
       prs,
       updatedAt: new Date().toISOString(),
-    }),
+    }, undefined, { sync }),
     'workout plan',
     onError
   );
@@ -78,7 +78,6 @@ export const useWorkoutPlannerStore = create<WorkoutPlannerState>()((set, get) =
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const row = await getWeeklyPlan(ownerId);
@@ -93,7 +92,7 @@ export const useWorkoutPlannerStore = create<WorkoutPlannerState>()((set, get) =
         // First run for this owner: persist the default plan so later loads
         // (and other devices in future phases) see a stable baseline.
         set({ weeklyPlan: DEFAULT_PLAN, prs: [], ready: true, lastError: null });
-        persistPlan(ownerId, DEFAULT_PLAN, [], (message) => set({ lastError: message }));
+        persistPlan(ownerId, DEFAULT_PLAN, [], (message) => set({ lastError: message }), false);
       }
     } catch (error) {
       set({ ready: true, lastError: error instanceof Error ? error.message : 'Unable to load your workout plan.' });

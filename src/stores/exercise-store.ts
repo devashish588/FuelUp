@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import type { Exercise, Workout, WorkoutExercise, ExerciseSet } from '@/lib/types';
 import { EXERCISE_DATABASE } from '@/lib/constants/exercise-database';
 import { summarizeExerciseSessions, type SessionSummary } from '@/lib/exercise/progression';
-import { generateId } from '@/lib/utils';
+import { generateId, toDateString } from '@/lib/utils';
 import { calculateWorkoutDurationMinutes } from '@/lib/calculations/workout';
 import { LOCAL_OWNER_ID, PERSIST_VERSION, STORAGE_KEYS } from '@/config/app';
 import {
@@ -59,7 +59,6 @@ export const useExerciseStore = create<ExerciseState>()(
       lastError: null,
 
       load: async (ownerId) => {
-        if (get().ownerId === ownerId && get().ready) return;
         set({ ownerId });
         try {
           const [customs, workouts] = await Promise.all([
@@ -79,7 +78,7 @@ export const useExerciseStore = create<ExerciseState>()(
             id: generateId(),
             user_id: LOCAL_OWNER_ID,
             name,
-            date: now.split('T')[0],
+            date: toDateString(),
             start_time: now,
             end_time: null,
             duration_minutes: null,

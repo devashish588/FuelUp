@@ -7,6 +7,8 @@ interface SessionState {
   fuelUpUserId: string | null;
   clerkUserId: string | null;
   ready: boolean;
+  /** Local data (and, for a new device, the first sync) has finished loading. */
+  booted: boolean;
   error: string | null;
   setSession: (s: {
     ownerId: string;
@@ -14,6 +16,7 @@ interface SessionState {
     fuelUpUserId: string | null;
     clerkUserId: string | null;
   }) => void;
+  setBooted: () => void;
   setError: (error: string | null) => void;
   reset: () => void;
 }
@@ -25,9 +28,11 @@ export const useSessionStore = create<SessionState>()((set) => ({
   fuelUpUserId: null,
   clerkUserId: null,
   ready: false,
+  booted: false,
   error: null,
   setSession: (s) => set({ ...s, ready: true, error: null }),
+  setBooted: () => set({ booted: true }),
   setError: (error) => set({ error }),
   reset: () =>
-    set({ ownerId: null, mode: null, fuelUpUserId: null, clerkUserId: null, ready: false, error: null }),
+    set({ ownerId: null, mode: null, fuelUpUserId: null, clerkUserId: null, ready: false, booted: false, error: null }),
 }));

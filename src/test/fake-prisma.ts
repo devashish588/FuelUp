@@ -147,6 +147,7 @@ export interface FakeDb {
   recipe: FakeTable;
   recipeIngredient: FakeTable;
   targetHistory: FakeTable;
+  weeklyPlan: FakeTable;
   processedMutation: FakeTable;
   syncDeletion: FakeTable;
   $transaction<T>(fn: (tx: FakeDb) => Promise<T>): Promise<T>;
@@ -168,6 +169,7 @@ export function createFakeDb(): FakeDb {
     recipe: makeTable(),
     recipeIngredient: makeTable(),
     targetHistory: makeTable(),
+    weeklyPlan: makeTable(),
     processedMutation: makeTable([{ fields: ['mutationId'], target: ['mutation_id'] }]),
     syncDeletion: makeTable([{ fields: ['mutationId'], target: ['mutation_id'] }]),
     $transaction: async <T>(fn: (tx: FakeDb) => Promise<T>): Promise<T> => fn(fake as FakeDb),

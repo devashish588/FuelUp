@@ -34,6 +34,7 @@ import {
 import { useProfileStore } from '@/stores/profile-store';
 import { useMetricsStore } from '@/stores/metrics-store';
 import { useHabitStore } from '@/stores/habit-store';
+import { useWorkoutPlannerStore } from '@/stores/workout-planner-store';
 import { useExerciseStore } from '@/stores/exercise-store';
 import { useCalorieStore } from '@/stores/calorie-store';
 import { useRecipeStore } from '@/stores/recipe-store';
@@ -152,6 +153,7 @@ async function reloadStoresFor(changed: SyncEntity[], ownerId: string): Promise<
   if (changed.includes('bodyMetric')) jobs.push(useMetricsStore.getState().load(ownerId));
   if (changed.includes('habit') || changed.includes('habitLog')) jobs.push(useHabitStore.getState().load(ownerId));
   if (changed.includes('workout') || changed.includes('exercise')) jobs.push(useExerciseStore.getState().load(ownerId));
+  if (changed.includes('weeklyPlan')) jobs.push(useWorkoutPlannerStore.getState().load(ownerId));
   if (changed.includes('foodItem') || changed.includes('foodLog') || changed.includes('favorite')) jobs.push(useCalorieStore.getState().load(ownerId));
   if (changed.includes('recipe') || changed.includes('recipeIngredient')) {
     jobs.push(useRecipeStore.getState().load(ownerId));

@@ -36,7 +36,7 @@ export async function collectPullChanges(
     if (t > maxTs) maxTs = t;
   };
 
-  const [foodItems, foodLogs, exercises, workouts, metrics, habits, habitLogs, favorites, recipes, recipeIngredients, targetHistory, user, deletions] = await Promise.all([
+  const [foodItems, foodLogs, exercises, workouts, metrics, habits, habitLogs, favorites, recipes, recipeIngredients, targetHistory, weeklyPlans, user, deletions] = await Promise.all([
     db.foodItem.findMany({
       where: { OR: [{ userId }, { userId: null }], updatedAt: { gt: since } },
       orderBy: { updatedAt: 'asc' },
@@ -61,6 +61,7 @@ export async function collectPullChanges(
     db.recipe.findMany({ where: { userId, updatedAt: { gt: since } }, orderBy: { updatedAt: 'asc' }, take: LIMIT + 1 }),
     db.recipeIngredient.findMany({ where: { userId, updatedAt: { gt: since } }, orderBy: { updatedAt: 'asc' }, take: LIMIT + 1 }),
     db.targetHistory.findMany({ where: { userId, updatedAt: { gt: since } }, orderBy: { updatedAt: 'asc' }, take: LIMIT + 1 }),
+    db.weeklyPlan.findMany({ where: { userId, updatedAt: { gt: since } }, orderBy: { updatedAt: 'asc' }, take: LIMIT + 1 }),
     db.user.findUnique({ where: { id: userId } }),
     db.syncDeletion.findMany({ where: { userId, deletedAt: { gt: since } }, orderBy: { deletedAt: 'asc' }, take: LIMIT + 1 }),
   ]);
@@ -92,6 +93,7 @@ export async function collectPullChanges(
   put('recipe', recipes);
   put('recipeIngredient', recipeIngredients);
   put('targetHistory', targetHistory);
+  put('weeklyPlan', weeklyPlans);
   if (user && user.updatedAt.getTime() > since.getTime()) {
     changes.profile = [{ row: serialize(user), updatedAt: iso(user.updatedAt) }];
     touch(user.updatedAt);

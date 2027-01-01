@@ -46,8 +46,15 @@ export function SwRegister() {
         });
 
         // Accepted update applied → reload once to the new shell.
+        // The very first install also claims the page; that is not an update, so
+        // reloading then would only wipe whatever a new visitor was typing.
+        let hadController = !!navigator.serviceWorker.controller;
         let reloaded = false;
         const onControllerChange = () => {
+          if (!hadController) {
+            hadController = true;
+            return;
+          }
           if (reloaded) return;
           reloaded = true;
           window.location.reload();

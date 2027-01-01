@@ -5,8 +5,8 @@
 // The in-progress (active) workout is UI state and stays in Zustand memory
 // (persisted draft only); only finished workouts + custom exercises + the
 // weekly plan live in IndexedDB.
-// Sync: finished graphs + custom exercises enqueue push events. The weekly
-// routine plan is LOCAL-ONLY (no server model exists) and never enqueues.
+// Sync: finished graphs, custom exercises and the weekly plan enqueue push
+// events. The plan is one row per user (see weeklyPlanSyncId).
 // =============================================
 import type { FuelUpLocalDb } from '@/lib/db/local-db';
 import type { Exercise, ExerciseSet, Workout, WorkoutExercise } from '@/lib/types';
@@ -70,12 +70,18 @@ export async function listWorkouts(ownerId: string, db?: FuelUpLocalDb): Promise
     for (const e of exercises) {
       const we = omitOwner(e);
       const list = exercisesByWorkout.get(e.workout_id) ?? [];
-      list.push({ ...we, sets: (setsByExercise.get(e.id) ?? []).map((s) => strip(s) as ExerciseSet) });
+      list.push({ ...we, sets: (setsByExercise.get(e.id) ?? [])
+          .sort((a, b) => a.set_number - b.set_number)
+          .map((s) => strip(s) as ExerciseSet),
+      });
       exercisesByWorkout.set(e.workout_id, list);
     }
     return workouts.map((w) => {
       const workout = omitOwner(w);
-      return { ...workout, exercises: exercisesByWorkout.get(w.id) ?? [] };
+      return {
+        ...workout,
+        exercises: (exercisesByWorkout.get(w.id) ?? []).sort((a, b) => a.sort_order - b.sort_order),
+      };
     });
   } catch (error) {
     repoError('workouts', 'load', error);
@@ -169,10 +175,53 @@ export async function getWeeklyPlan(ownerId: string, db?: FuelUpLocalDb): Promis
   }
 }
 
-export async function saveWeeklyPlan(ownerId: string, plan: LocalWeeklyPlan, db?: FuelUpLocalDb): Promise<void> {
+/** Stable row id shared by client and server: one plan per user. */
+export function weeklyPlanSyncId(ownerId: string): string {
+  return `plan-${ownerId}`;
+}
+
+export function planHasContent(plan: Pick<LocalWeeklyPlan, 'days' | 'prs'> | null): boolean {
+  return !!plan && (plan.prs.length > 0 || plan.days.some((d) => d.exercises.length > 0));
+}
+
+const planSyncedKey = (ownerId: string) => `sync:plan-seeded:${ownerId}`;
+
+export async function isPlanSeeded(ownerId: string, db?: FuelUpLocalDb): Promise<boolean> {
+  const { db: d, ownerId: o } = repoContext(ownerId, db);
+  return !!(await d.meta.get(planSyncedKey(o)));
+}
+
+async function enqueuePlan(d: FuelUpLocalDb, o: string, plan: LocalWeeklyPlan): Promise<void> {
+  const id = weeklyPlanSyncId(o);
+  await enqueueSyncEvent(
+    o,
+    { entity: 'weeklyPlan', entityId: id, operation: 'upsert', payload: { id, days: plan.days, prs: plan.prs } },
+    d
+  );
+  await d.meta.put({ key: planSyncedKey(o), value: '1', updatedAt: new Date().toISOString() });
+}
+
+/** Push a plan made before plans synced. Call after the first pull. Runs once. */
+export async function seedPlanSync(ownerId: string, db?: FuelUpLocalDb): Promise<boolean> {
+  const { db: d, ownerId: o } = repoContext(ownerId, db);
+  if (await isPlanSeeded(o, d)) return false;
+  const plan = (await d.weeklyPlans.get(o)) ?? null;
+  if (!plan || !planHasContent(plan)) return false;
+  await enqueuePlan(d, o, plan);
+  return true;
+}
+
+export async function saveWeeklyPlan(
+  ownerId: string,
+  plan: LocalWeeklyPlan,
+  db?: FuelUpLocalDb,
+  options: { sync?: boolean } = {}
+): Promise<void> {
   const { db: d, ownerId: o } = repoContext(ownerId, db);
   try {
     await d.weeklyPlans.put({ ...plan, ownerId: o });
+    // The untouched starter plan stays local so it can't overwrite a real one.
+    if (options.sync !== false) await enqueuePlan(d, o, plan);
   } catch (error) {
     repoError('workout plan', 'save', error);
   }

@@ -30,7 +30,6 @@ export const useMetricsStore = create<MetricsState>()((set, get) => ({
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const metrics = await listMetrics(ownerId);

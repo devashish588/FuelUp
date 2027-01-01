@@ -43,7 +43,6 @@ export const useEnergyStore = create<EnergyStoreState>()((set, get) => ({
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const history = await listTargetHistory(ownerId);

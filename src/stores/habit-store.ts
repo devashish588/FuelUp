@@ -50,7 +50,8 @@ function defaultHabits(): Habit[] {
   const now = new Date().toISOString();
   return DEFAULT_HABITS.map((h, i) => ({
     ...h,
-    id: `habit-${i}`,
+    // Unique per user: ids are global primary keys on the server.
+    id: generateId(),
     user_id: LOCAL_OWNER_ID,
     frequency: 'daily' as const,
     is_active: true,
@@ -68,7 +69,6 @@ export const useHabitStore = create<HabitState>()((set, get) => ({
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const [habits, habitLogs] = await Promise.all([

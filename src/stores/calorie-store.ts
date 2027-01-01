@@ -93,7 +93,6 @@ export const useCalorieStore = create<CalorieState>()((set, get) => ({
   clearRepeat: () => set({ repeatRequest: null }),
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const [customs, logs, favorites] = await Promise.all([
