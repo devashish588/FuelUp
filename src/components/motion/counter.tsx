@@ -64,7 +64,7 @@ export function Counter({ value, digits = 1, decimals = 0, className, label, fro
           return (
             <span key={place} className="inline-flex">
               {decimals > 0 && place === decimals - 1 && <span>.</span>}
-              <span className="relative inline-block h-[1.1em] w-[0.56em] overflow-hidden text-center">
+              <span className="drum relative inline-block h-[1.1em] w-[0.56em] overflow-hidden text-center">
                 {/* In the flow so the counter sits on the text baseline. */}
                 <span className="invisible block leading-[1.1em]">0</span>
                 <span

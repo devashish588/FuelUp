@@ -8,7 +8,7 @@ export function Card({ children, className, onClick }: { children: React.ReactNo
 
 export function Section({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={className}>
+    <section className={cn('settle', className)}>
       <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
         <h2 className="heading text-[19px]">{title}</h2>
         {action}

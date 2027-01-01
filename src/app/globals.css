@@ -2,27 +2,27 @@
 
 :root {
   color-scheme: light;
-  --ground: #e3e8e4;
-  --panel: #f6f8f5;
-  --sunk: #d5dcd7;
-  --ink: #0c2326;
-  --ink-2: #455c5b;
-  --line: #c2ccc7;
-  --petrol: #0c4f55;
-  --petrol-deep: #07363b;
-  --on-petrol: #eef5f0;
-  --on-petrol-2: #a9c9c7;
-  --face: #0a2023;
-  --hi: #ffd21f;
-  --hi-edge: #c99f00;
-  --spill: #f4754c;
-  --on-hi: #0c2326;
-  --flare: #b9300f;
-  --protein: #e0a800;
-  --carbs: #2c8f63;
-  --fat: #d2552b;
-  --scrim: rgb(5 22 25 / 0.55);
-  --lift: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(12 35 38 / 0.1), 0 10px 24px -16px rgb(12 35 38 / 0.35);
+  --ground: #efe9ec;
+  --panel: #fcf9fa;
+  --sunk: #e1d8dd;
+  --ink: #260916;
+  --ink-2: #6a4757;
+  --line: #d3c6cd;
+  --brand: #560f2b;
+  --brand-deep: #360819;
+  --on-brand: #fff0f2;
+  --on-brand-2: #e3b0bf;
+  --face: #1a0610;
+  --hi: #ff5c42;
+  --hi-edge: #c6351f;
+  --spill: #ffb13d;
+  --on-hi: #260916;
+  --flare: #a80f3a;
+  --protein: #e0452b;
+  --carbs: #0a8a74;
+  --fat: #5a63d8;
+  --scrim: rgb(28 4 14 / 0.58);
+  --lift: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 1px 2px rgb(38 9 22 / 0.1), 0 14px 28px -18px rgb(86 15 43 / 0.45);
   /* Springs, sampled: a soft settle for surfaces, a snap for presses. */
   --settle: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
@@ -30,21 +30,21 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #05171a;
-  --panel: #0b2529;
-  --sunk: #031013;
-  --ink: #ecf3ee;
-  --ink-2: #9ab3b0;
-  --line: #1b3c40;
-  --petrol: #0f5a61;
-  --petrol-deep: #083c42;
-  --face: #031013;
-  --flare: #ff7a55;
-  --protein: #ffd21f;
-  --carbs: #4fc48e;
-  --fat: #ff8458;
-  --scrim: rgb(0 8 10 / 0.7);
-  --lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 28px -18px #000;
+  --ground: #14040b;
+  --panel: #270c18;
+  --sunk: #0b0206;
+  --ink: #f8ecef;
+  --ink-2: #bd9aa7;
+  --line: #43182a;
+  --brand: #6b1436;
+  --brand-deep: #3d0a1e;
+  --face: #0b0206;
+  --flare: #ff8fa3;
+  --protein: #f2543c;
+  --carbs: #1ea592;
+  --fat: #7f86f0;
+  --scrim: rgb(8 0 4 / 0.72);
+  --lift: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 14px 30px -18px #000;
 }
 
 @theme inline {
@@ -54,10 +54,10 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
-  --color-petrol: var(--petrol);
-  --color-petrol-deep: var(--petrol-deep);
-  --color-on-petrol: var(--on-petrol);
-  --color-on-petrol-2: var(--on-petrol-2);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-on-brand: var(--on-brand);
+  --color-on-brand-2: var(--on-brand-2);
   --color-face: var(--face);
   --color-hi: var(--hi);
   --color-on-hi: var(--on-hi);
@@ -157,7 +157,7 @@
     transition: background-color 150ms, color 150ms, border-color 150ms;
   }
   .chip[aria-pressed="true"], .chip[aria-selected="true"], .chip[aria-checked="true"] {
-    background: var(--petrol); border-color: var(--petrol); color: var(--on-petrol);
+    background: var(--brand); border-color: var(--brand); color: var(--on-brand);
   }
 }
 
@@ -198,3 +198,23 @@
 
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .draw { stroke-dasharray: 1; animation: draw 1100ms var(--glide) both; }
+
+/* Letters arrive narrow and open to full width, left to right. */
+@keyframes open-letter { from { opacity: 0; font-stretch: 62%; transform: translateY(0.35em) rotate(4deg); } }
+.letter { display: inline-block; white-space: pre; animation: open-letter 620ms var(--glide) both; animation-delay: calc(var(--i) * 26ms); }
+
+/* A counter drum is a cylinder: digits fade as they turn away from you. */
+.drum { mask-image: linear-gradient(transparent, #000 16%, #000 86%, transparent); }
+.drum-glass { position: relative; }
+.drum-glass::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(rgb(0 0 0 / 0.62), rgb(0 0 0 / 0) 30%, rgb(255 255 255 / 0.1) 46%, rgb(0 0 0 / 0) 62%, rgb(0 0 0 / 0.6));
+}
+
+/* Sections settle as they scroll in. Browsers without scroll timelines just show them. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @keyframes settle-in { from { opacity: 0.25; transform: translateY(34px) scale(0.985); } }
+    .settle { animation: settle-in linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  }
+}

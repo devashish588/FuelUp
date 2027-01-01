@@ -21,7 +21,7 @@
  * ============================================================ */
 
 // Single version source for Cache Storage (bump to invalidate shell caches).
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `fuelup-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `fuelup-pages-${CACHE_VERSION}`;
 const CURRENT_CACHES = [STATIC_CACHE, PAGES_CACHE];

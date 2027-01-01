@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import {
-  ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera,
+  ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, PerspectiveCamera,
   PlaneGeometry, Raycaster, Scene, ShaderMaterial, Vector2, WebGLRenderer,
 } from 'three';
 import { prefersReducedMotion } from '@/components/motion/reduced';
@@ -15,8 +15,10 @@ export interface BodySceneProps {
   onSelect?: (id: MuscleRegionId | null) => void;
   onReady?: () => void;
   onFail?: () => void;
-  /** Turn slowly until touched. */
+  /** Turn slowly and breathe until touched. */
   idle?: boolean;
+  /** Held at this angle, in radians, for scroll-driven scenes. */
+  turn?: number;
   label: string;
 }
 
@@ -46,10 +48,10 @@ export default function BodyScene(props: BodySceneProps) {
 
     const scene = new Scene();
     const camera = new PerspectiveCamera(20, 1, 0.1, 20);
-    const key = new DirectionalLight('#fff6e6', 3.1); key.position.set(-2.2, 3.2, 3);
-    const rim = new DirectionalLight('#7fe0dc', 3.4); rim.position.set(2.8, 1.6, -3);
-    const fill = new DirectionalLight('#bfe6e0', 0.7); fill.position.set(3, 0.4, 2);
-    scene.add(key, rim, fill, new HemisphereLight('#e8fbf5', '#0a2a2e', 1.0));
+    const key = new DirectionalLight('#fff1ea', 3.2); key.position.set(-2.2, 3.2, 3);
+    const rim = new DirectionalLight('#ff9db4', 3.6); rim.position.set(2.8, 1.6, -3);
+    const fill = new DirectionalLight('#c9d4ff', 0.8); fill.position.set(3, 0.4, 2);
+    scene.add(key, rim, fill, new HemisphereLight('#fff0f2', '#2a0714', 0.95));
     const turntable = new Group();
     scene.add(turntable);
 
@@ -57,7 +59,7 @@ export default function BodyScene(props: BodySceneProps) {
     const shadow = new Mesh(new PlaneGeometry(1.5, 1.5), new ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 p; void main(){ p = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 p; void main(){ gl_FragColor = vec4(0., .03, .035, .6 * smoothstep(.3, .02, length(p * vec2(.8, 1.)))); }',
+      fragmentShader: 'varying vec2 p; void main(){ gl_FragColor = vec4(.05, 0., .015, .65 * smoothstep(.3, .02, length(p * vec2(.8, 1.)))); }',
     }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.001;
@@ -65,13 +67,13 @@ export default function BodyScene(props: BodySceneProps) {
 
     const loads = new Float32Array(PARTS.length);
     const glow = new Float32Array(PARTS.length);
-    const uniforms = { uLoad: { value: loads }, uGlow: { value: glow }, uSweep: { value: still ? 2 : -0.15 }, uDim: { value: 0 } };
-    const material = new MeshStandardMaterial({ roughness: 0.58 });
+    const uniforms = { uLoad: { value: loads }, uGlow: { value: glow }, uSweep: { value: still ? 2 : -0.15 }, uDim: { value: 0 }, uBreath: { value: 0 } };
+    const material = new MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.36, sheen: 0.35, sheenRoughness: 0.5 });
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 part; varying float vSplit; varying float vShade; varying float vHigh; flat varying int vPart;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = int(part.x + .5); vSplit = part.y / 255.; vShade = part.z / 254.; vHigh = position.y;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 part; uniform float uBreath; varying float vSplit; varying float vShade; varying float vHigh; flat varying int vPart;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = int(part.x + .5); vSplit = part.y / 255.; vShade = part.z / 254.; vHigh = position.y;\nfloat chest = smoothstep(.98, 1.2, position.y) * smoothstep(1.48, 1.3, position.y) * smoothstep(.24, .1, abs(position.x));\ntransformed += vec3(normal.x * .35, .12, normal.z) * uBreath * .0065 * chest;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform float uLoad[${PARTS.length}]; uniform float uGlow[${PARTS.length}]; uniform float uSweep; uniform float uDim;
@@ -79,19 +81,19 @@ export default function BodyScene(props: BodySceneProps) {
         .replace('#include <color_fragment>', `
           int id = vPart;
           if (vSplit > .5) { if (id == ${PARTS.indexOf('obliques')}) id = ${PARTS.indexOf('abs')}; else if (id == ${PARTS.indexOf('lats')}) id = ${PARTS.indexOf('lower_back')}; }
-          vec3 rest = id == ${PARTS.indexOf('skin')} ? vec3(.60, .70, .67) : id == ${PARTS.indexOf('tendon')} ? vec3(.66, .74, .69) : vec3(.24, .38, .38);
+          vec3 rest = id == ${PARTS.indexOf('skin')} ? vec3(.62, .47, .44) : id == ${PARTS.indexOf('tendon')} ? vec3(.80, .70, .62) : vec3(.30, .085, .085);
           float lit = uLoad[id] * smoothstep(uSweep, uSweep - .12, vHigh);
-          vec3 warm = mix(vec3(.62, .47, .14), vec3(1., .63, .03), smoothstep(.1, .5, lit));
-          warm = mix(warm, vec3(.96, .20, .04), smoothstep(.6, 1., lit));
+          vec3 warm = mix(vec3(.66, .09, .07), vec3(1., .16, .07), smoothstep(.1, .5, lit));
+          warm = mix(warm, vec3(1., .47, .12), smoothstep(.6, 1., lit));
           vec3 tone = mix(rest, warm, smoothstep(0., .18, lit));
           tone = mix(tone, rest * .55, uDim * (1. - uGlow[id]));
-          tone = mix(tone, vec3(1., .82, .16), uGlow[id] * .55);
+          tone = mix(tone, vec3(1., .45, .24), uGlow[id] * .55);
           float shade = pow(vShade, 1.25);
-          diffuseColor.rgb = tone * mix(vec3(.10, .13, .13), vec3(1.), shade);
-          gHot = lit * .16 + uGlow[id] * .2;`)
+          diffuseColor.rgb = tone * mix(vec3(.13, .07, .08), vec3(1.), shade);
+          gHot = lit * .2 + uGlow[id] * .22;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float line = exp(-pow((vHigh - uSweep) * 34., 2.));
-          totalEmissiveRadiance += tone * gHot * shade + vec3(1., .78, .1) * line * 1.3;`);
+          totalEmissiveRadiance += tone * gHot * shade + vec3(1., .42, .24) * line * 1.3;`);
     };
 
     let body: Body | null = null, mesh: Mesh | null = null, raf = 0, visible = true, dead = false;
@@ -113,6 +115,8 @@ export default function BodyScene(props: BodySceneProps) {
       }
       const dim = (selected ? 0.75 : 0) - uniforms.uDim.value;
       uniforms.uDim.value += dim * ease;
+      const { turn } = latest.current;
+      if (turn !== undefined) { goal = turn; spin = 0; }
       if (goal !== null) {
         const gap = goal - angle;
         angle += gap * (1 - Math.pow(still ? 0 : 0.91, step));
@@ -121,7 +125,8 @@ export default function BodyScene(props: BodySceneProps) {
       } else {
         angle += spin * step;
         spin *= Math.pow(0.955, step);
-        if (idle && !touched && !still) { angle += 0.0042 * step; moving = 1; }
+        if (idle && !touched && !still) { angle += 0.0042 * step; }
+        if (idle && !still) { uniforms.uBreath.value = 0.5 - 0.5 * Math.cos(time / 620); moving = 1; }
         moving = Math.max(moving, Math.abs(spin) * 20);
       }
       look += (lookGoal - look) * ease; zoom += (zoomGoal - zoom) * ease;

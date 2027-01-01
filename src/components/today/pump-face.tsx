@@ -10,11 +10,11 @@ export function FaceRow({ label, value, unit, big, decimals, digits = 4, alert }
 }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <span className={cn('pb-1 text-[15px] font-medium', alert ? 'text-[#ff8f6b]' : 'text-on-petrol-2')}>{label}</span>
+      <span className={cn('pb-1 text-[15px] font-medium', alert ? 'text-[#ffb13d]' : 'text-on-brand-2')}>{label}</span>
       <span className="flex items-end gap-2">
         <Counter value={value} digits={digits} decimals={decimals} label={`${label}: ${Math.round(value * 10) / 10} ${unit}`}
-          className={cn('rounded-md bg-black/45 px-1.5 shadow-[inset_0_3px_6px_rgb(0_0_0/0.6),inset_0_-3px_6px_rgb(0_0_0/0.35)]', big ? 'text-[64px]' : 'text-[34px]', alert ? 'text-[#ff8f6b]' : 'text-on-petrol')} />
-        <span aria-hidden className="w-8 pb-1 text-[14px] text-on-petrol-2">{unit}</span>
+          className={cn('drum-glass rounded-md bg-black/45 px-1.5 shadow-[inset_0_3px_6px_rgb(0_0_0/0.6),inset_0_-3px_6px_rgb(0_0_0/0.35)]', big ? 'text-[64px]' : 'text-[34px]', alert ? 'text-[#ffb13d]' : 'text-on-brand')} />
+        <span aria-hidden className="w-8 pb-1 text-[14px] text-on-brand-2">{unit}</span>
       </span>
     </div>
   );
@@ -28,10 +28,10 @@ export function Grades({ grades }: { grades: Grade[] }) {
         const fill = g.target ? Math.min(1, g.value / g.target) : 0;
         return (
           <div key={g.label}>
-            <dt className="text-[14px] text-on-petrol-2">{g.label}</dt>
+            <dt className="text-[14px] text-on-brand-2">{g.label}</dt>
             <dd className="mt-0.5 flex items-baseline gap-1">
-              <Counter value={g.value} digits={1} label={`${Math.round(g.value)} grams`} className="text-[24px] text-on-petrol" />
-              <span className="num text-[15px] text-on-petrol-2">{g.target ? `/ ${g.target} g` : 'g'}</span>
+              <Counter value={g.value} digits={1} label={`${Math.round(g.value)} grams`} className="text-[24px] text-on-brand" />
+              <span className="num text-[15px] text-on-brand-2">{g.target ? `/ ${g.target} g` : 'g'}</span>
             </dd>
             {g.target !== undefined && (
               <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/50">
@@ -46,8 +46,8 @@ export function Grades({ grades }: { grades: Grade[] }) {
 }
 
 // The face is dark in both themes, so its lamps use the bright set.
-const GRADE_COLOR = { protein: '#ffd21f', carbs: '#4fc48e', fat: '#ff8458' } as const;
+const GRADE_COLOR = { protein: '#f2543c', carbs: '#1ea592', fat: '#7f86f0' } as const;
 
 export function PumpFace({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl bg-face p-4 text-on-petrol shadow-[0_14px_30px_-14px_rgb(0_0_0/0.6)] ring-1 ring-white/8', className)}>{children}</div>;
+  return <div className={cn('rounded-2xl bg-face p-4 text-on-brand shadow-[0_14px_30px_-14px_rgb(0_0_0/0.6)] ring-1 ring-white/8', className)}>{children}</div>;
 }

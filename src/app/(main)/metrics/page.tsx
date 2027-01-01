@@ -55,19 +55,19 @@ function MuscleMap() {
     <section aria-label="Muscles trained this week" className="-mx-5 lg:mx-0 lg:grid lg:grid-cols-[1fr_340px] lg:gap-10">
       <div className="relative">
         <BodyView load={shown} selected={selected} onSelect={setSelected} className="h-[min(74dvh,640px)] lg:rounded-[22px]" label="Your body, with the muscles you trained in the last 7 days lit up. Use the list of muscles to explore it." />
-        <div className="pointer-events-none absolute inset-x-5 top-4 flex items-start justify-between text-on-petrol">
-          <p className="max-w-[16ch] text-[15px] text-on-petrol-2">{trained.length > 0 ? 'Last 7 days. Brighter means more sets.' : 'Train, and the muscles you use light up here.'}</p>
+        <div className="pointer-events-none absolute inset-x-5 top-4 flex items-start justify-between text-on-brand">
+          <p className="max-w-[16ch] text-[15px] text-on-brand-2">{trained.length > 0 ? 'Last 7 days. Brighter means more sets.' : 'Train, and the muscles you use light up here.'}</p>
         </div>
         <AnimatePresence>
           {selected && (
             <motion.div key="info" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-2xl bg-face p-4 text-on-petrol lg:inset-x-auto lg:right-4 lg:w-96">
+              className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-2xl bg-face p-4 text-on-brand lg:inset-x-auto lg:right-4 lg:w-96">
               <div className="min-w-0 flex-1" aria-live="polite">
                 <p className="heading text-[20px]">{MUSCLE_REGIONS[selected].label}</p>
-                <p className="text-[15px] text-on-petrol-2"><Counter value={sets(selected)} decimals={Number.isInteger(sets(selected)) ? 0 : 1} className="text-[18px] text-on-petrol" /> {sets(selected) === 1 ? 'set' : 'sets'} this week. {ago(loads[selected]?.lastDate ?? null)}.</p>
+                <p className="text-[15px] text-on-brand-2"><Counter value={sets(selected)} decimals={Number.isInteger(sets(selected)) ? 0 : 1} className="text-[18px] text-on-brand" /> {sets(selected) === 1 ? 'set' : 'sets'} this week. {ago(loads[selected]?.lastDate ?? null)}.</p>
               </div>
               <button type="button" className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-hi" onClick={() => setPicking(true)}>Exercises</button>
-              <button type="button" aria-label="Show whole body" className="btn-icon -mr-2 -ml-3 text-on-petrol" onClick={() => setSelected(null)}><X size={20} /></button>
+              <button type="button" aria-label="Show whole body" className="btn-icon -mr-2 -ml-3 text-on-brand" onClick={() => setSelected(null)}><X size={20} /></button>
             </motion.div>
           )}
         </AnimatePresence>

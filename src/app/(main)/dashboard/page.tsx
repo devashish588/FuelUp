@@ -35,7 +35,7 @@ export default function TodayPage() {
     <>
       <FuelGauge date={today} />
       {reviewDue && (
-        <Link href="/metrics#target" className="mt-5 flex min-h-14 items-center justify-between gap-3 rounded-xl bg-petrol px-4 py-3 font-semibold text-on-petrol">
+        <Link href="/metrics#target" className="mt-5 flex min-h-14 items-center justify-between gap-3 rounded-xl bg-brand px-4 py-3 font-semibold text-on-brand">
           Your weekly target check is ready <ChevronRight size={20} />
         </Link>
       )}
@@ -93,9 +93,9 @@ function FuelGauge({ date }: { date: string }) {
     ]} />
   );
   return (
-    <section aria-label="Today's fuel" className="relative -mx-5 overflow-hidden bg-petrol lg:mx-0 lg:mt-8 lg:rounded-[22px]">
+    <section aria-label="Today's fuel" className="relative -mx-5 overflow-hidden bg-brand lg:mx-0 lg:mt-8 lg:rounded-[22px]">
       <Tank level={Math.min(1, eaten / target) * 0.9} color={over ? '--spill' : '--hi'} submerged={submerged} />
-      <div className="relative text-on-petrol">{body(false)}</div>
+      <div className="relative text-on-brand">{body(false)}</div>
       <div ref={submerged} aria-hidden inert className="pointer-events-none absolute inset-0 text-on-hi" style={{ clipPath: 'inset(100% 0 0 0)' }}>{body(true)}</div>
     </section>
   );
@@ -107,7 +107,7 @@ function GaugeText({ wet, eaten, target, macros }: { wet: boolean; eaten: number
     <div className="px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-6 lg:px-8">
       <div className="flex min-h-11 items-center justify-between">
         <p className="text-[16px] font-semibold">{format(new Date(), 'EEEE d MMMM')}</p>
-        {wet ? <span className="h-11 w-11" /> : <Link href="/settings" aria-label="Settings" className="btn-icon -mr-2.5 text-on-petrol"><Settings size={22} /></Link>}
+        {wet ? <span className="h-11 w-11" /> : <Link href="/settings" aria-label="Settings" className="btn-icon -mr-2.5 text-on-brand"><Settings size={22} /></Link>}
       </div>
       <div className="mt-5 lg:flex lg:items-end lg:justify-between">
         <div>

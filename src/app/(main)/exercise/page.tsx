@@ -52,8 +52,8 @@ function Plan() {
               const on = key === plan.day, filled = (weeklyPlan.find((p) => p.day === key)?.exercises.length ?? 0) > 0;
               return (
                 <button key={key} type="button" aria-pressed={on} aria-label={`${key}${key === todayKey ? ', today' : ''}${filled ? ', planned' : ''}`} onClick={() => setDay(key)} className="relative grid h-14 place-items-center content-center gap-1">
-                  {on && <motion.span layoutId="plan-day" className="absolute inset-x-0.5 inset-y-0 rounded-xl bg-petrol" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
-                  <span className={cn('relative text-[15px] capitalize', on ? 'font-bold text-on-petrol' : key === todayKey ? 'font-bold' : 'text-ink-2')}>{key.slice(0, 3)}</span>
+                  {on && <motion.span layoutId="plan-day" className="absolute inset-x-0.5 inset-y-0 rounded-xl bg-brand" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+                  <span className={cn('relative text-[15px] capitalize', on ? 'font-bold text-on-brand' : key === todayKey ? 'font-bold' : 'text-ink-2')}>{key.slice(0, 3)}</span>
                   <span className={cn('relative h-1 w-1 rounded-full', filled ? (on ? 'bg-hi' : 'bg-ink-2') : 'bg-transparent')} />
                 </button>
               );

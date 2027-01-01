@@ -13,7 +13,7 @@ export function BodyView({ className, ...props }: Omit<BodySceneProps, 'onReady'
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>('loading');
   const select = (id: NonNullable<BodySceneProps['selected']>) => props.onSelect?.(id === props.selected ? null : id);
   return (
-    <div className={cn('relative overflow-hidden bg-petrol-deep text-on-petrol', className)}>
+    <div className={cn('relative overflow-hidden bg-[radial-gradient(120%_80%_at_50%_30%,var(--brand),var(--brand-deep)_70%)] text-on-brand', className)}>
       {state === 'flat' ? (
         <div className="flex h-full items-center justify-center gap-6 p-6 [&>*]:h-full [&>*]:max-w-[45%]">
           <MuscleMapFront selected={props.selected ?? null} onSelect={select} />
@@ -22,7 +22,7 @@ export function BodyView({ className, ...props }: Omit<BodySceneProps, 'onReady'
       ) : (
         <BodyScene {...props} onReady={() => setState('ready')} onFail={() => setState('flat')} />
       )}
-      {state === 'loading' && <p role="status" className="absolute inset-0 grid place-items-center text-[15px] text-on-petrol-2">Loading your body map</p>}
+      {state === 'loading' && <p role="status" className="absolute inset-0 grid place-items-center text-[15px] text-on-brand-2">Loading your body map</p>}
     </div>
   );
 }

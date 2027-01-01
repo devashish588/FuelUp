@@ -59,16 +59,16 @@ export function RestBar() {
   return (
     <AnimatePresence>
       {running && (
-        <motion.div role="timer" aria-label={`Rest, ${clock(left)} left`} className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.55rem)] z-30 overflow-hidden bg-petrol-deep text-on-petrol lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-96 lg:rounded-2xl"
+        <motion.div role="timer" aria-label={`Rest, ${clock(left)} left`} className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.55rem)] z-30 overflow-hidden bg-brand-deep text-on-brand lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-96 lg:rounded-2xl"
           initial={{ y: '110%' }} animate={{ y: 0 }} exit={{ y: '110%' }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}>
-          <div ref={fill} aria-hidden className="absolute inset-0 origin-left bg-petrol transition-transform duration-200 ease-linear" />
+          <div ref={fill} aria-hidden className="absolute inset-0 origin-left bg-brand transition-transform duration-200 ease-linear" />
           <div aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-hi/25" />
           <div className="relative mx-auto flex h-16 max-w-lg items-center gap-1 px-4">
-            <span className="text-[15px] font-medium text-on-petrol-2">Rest</span>
+            <span className="text-[15px] font-medium text-on-brand-2">Rest</span>
             <span className="num ml-2 flex-1 text-[34px] leading-none">{clock(left)}</span>
             <button type="button" onClick={() => adjust(-15)} className="min-h-11 rounded-lg px-3 font-bold">−15</button>
             <button type="button" onClick={() => adjust(15)} className="min-h-11 rounded-lg px-3 font-bold">+15</button>
-            <button type="button" onClick={stop} aria-label="Skip rest" className="btn-icon text-on-petrol"><X size={22} /></button>
+            <button type="button" onClick={stop} aria-label="Skip rest" className="btn-icon text-on-brand"><X size={22} /></button>
           </div>
         </motion.div>
       )}
