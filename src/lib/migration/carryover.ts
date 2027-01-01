@@ -5,7 +5,7 @@
 // what was logged while signed out since.
 // =============================================
 import type { Table } from 'dexie';
-import { omitOwner, whereOwner } from '@/lib/repositories/base';
+import { omitOwner, whereOwner, whereOwnerKeys } from '@/lib/repositories/base';
 import type { FuelUpLocalDb } from '@/lib/db/local-db';
 import { getLocalDb } from '@/lib/db/local-db';
 import type { LocalHabit, LocalHabitLog } from '@/lib/db/local-entities';
@@ -57,6 +57,8 @@ export async function carryOverDeviceDataToUser(
       const queue = moved.size > 0 ? await collectOwnerRows(toOwner, db, moved) : [];
       if (profile && profileMoved) queue.unshift({ entity: 'profile', id: profile.id, payload: { ...omitOwner(profile), if_unset: true } });
       await enqueueRows(toOwner, queue, db);
+      // Left over from versions that queued uploads while signed out.
+      await db.outbox.bulkDelete(await whereOwnerKeys(db.outbox, fromOwner));
     });
     return { copied: moved.size + Number(profileMoved) + Number(planMoved), skipped: false };
   } catch (error) {

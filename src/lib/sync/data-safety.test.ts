@@ -92,6 +92,11 @@ describe('signing in with data on the phone', () => {
     expect(server.foodLog.rows.has('l2')).toBe(true);
   });
 
+  it('queues nothing while signed out, so saving stays fast', async () => {
+    await addFoodLog(DEVICE, foodLog('l1'), local);
+    expect(await local.outbox.count()).toBe(0);
+  });
+
   it('never replaces a profile already set up on another device', async () => {
     await signUp('U');
     await saveProfile('U', profile({ daily_calorie_target: 2400 }), local);
