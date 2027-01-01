@@ -93,6 +93,8 @@ describe('food search', () => {
     expect(found).toMatchObject({ status: 'ok', foods: [{ name: 'Cola', serving_unit: 'ml', calories_per_serving: 42 }] });
     expect(found.status === 'ok' && found.foods).toHaveLength(1);
     expect(foodFromProduct('1', product).status).toBe('found');
+    let calls = 0;
+    expect(await searchOnline('cola', (async (...args: Parameters<typeof fetch>) => (++calls === 1 ? new Response('busy', { status: 503 }) : ok(...args))) as typeof fetch)).toMatchObject({ status: 'ok' });
     expect(await searchOnline('cola', (async () => { throw new Error('offline'); }) as typeof fetch)).toEqual({ status: 'offline' });
   });
 });

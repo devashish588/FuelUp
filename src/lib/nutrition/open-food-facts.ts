@@ -89,7 +89,13 @@ export type OnlineSearch = { status: 'ok'; foods: NewFood[] } | { status: 'offli
 export async function searchOnline(query: string, fetcher: typeof fetch = fetch): Promise<OnlineSearch> {
   try {
     const params = new URLSearchParams({ search_terms: query.slice(0, 100), search_simple: '1', action: 'process', json: '1', page_size: '24', fields: `code,${FIELDS}` });
-    const response = await fetcher(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, { signal: AbortSignal.timeout(12000), credentials: 'omit' });
+    const ask = () => fetcher(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, { signal: AbortSignal.timeout(12000), credentials: 'omit' });
+    let response = await ask();
+    // The search is often briefly busy. One patient retry usually gets through.
+    if (response.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      response = await ask();
+    }
     if (!response.ok) return { status: 'offline' };
     const body = (await response.json()) as { products?: Record<string, unknown>[] };
     const seen = new Set<string>();
