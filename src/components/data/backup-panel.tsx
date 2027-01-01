@@ -223,7 +223,7 @@ export function BackupPanel() {
             </p>
             <div className="h-1.5 rounded-full bg-sunk mt-2 overflow-hidden" aria-hidden>
               <div
-                className="h-full bg-petrol transition-all"
+                className="h-full bg-brand transition-all"
                 style={{ width: `${phase.total > 0 ? Math.round((phase.done / phase.total) * 100) : 0}%` }}
               />
             </div>

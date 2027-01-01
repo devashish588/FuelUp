@@ -19,7 +19,7 @@ export function Sidebar() {
           const active = pathname.startsWith(path);
           return (
             <Link key={path} href={path} aria-current={active ? 'page' : undefined}
-              className={cn('flex h-11 items-center gap-3 rounded-[10px] px-3 transition-colors', active ? 'bg-petrol font-bold text-on-petrol' : 'font-medium hover:bg-ink/5')}>
+              className={cn('flex h-11 items-center gap-3 rounded-[10px] px-3 transition-colors', active ? 'bg-brand font-bold text-on-brand' : 'font-medium hover:bg-ink/5')}>
               <Icon size={20} /> {label}
             </Link>
           );

@@ -1,17 +1,14 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/lib/auth/client';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Wordmark } from '@/components/layout/mark';
-import { Tank } from '@/components/motion/tank';
+import { Landing } from '@/components/landing/landing';
 import { Counter } from '@/components/motion/counter';
 import { useProfileStore } from '@/stores/profile-store';
 import { useMetricsStore } from '@/stores/metrics-store';
 import { generateRecommendation } from '@/lib/services/recommendation-engine';
-import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
 import { useOnboardingGate } from '@/lib/session/use-onboarding-gate';
 import { calculateAge, calculateBMI, generateId, toDateString } from '@/lib/utils';
 import type { ActivityLevel, GoalType, Profile } from '@/lib/types';
@@ -40,7 +37,6 @@ export default function OnboardingPage() {
   const [back, setBack] = useState(false);
   const [f, setF] = useState({ name: '', born: '', gender: '' as '' | 'male' | 'female' | 'other', weight: '', height: '', fat: '', activity: '' as '' | ActivityLevel });
   const [finishing, setFinishing] = useState(false);
-  const under = useRef<HTMLDivElement>(null);
   const set = (updates: Partial<typeof f>) => setF((x) => ({ ...x, ...updates }));
 
   // Someone already set up (a new device after sign-in, or a stray link) goes to their day.
@@ -75,38 +71,13 @@ export default function OnboardingPage() {
     router.replace('/dashboard');
   };
 
-  if (step === 0) {
-    const hero = (
-      <div className="flex min-h-dvh flex-col px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:px-16">
-        <Wordmark />
-        <div className="mt-auto max-w-2xl">
-          <h1 className="title text-[clamp(44px,13vw,92px)] leading-[0.95]">Eat. Train. See it add up.</h1>
-          <p className="mt-5 max-w-[34ch] text-[18px] font-medium">Food and training in one log. It works without signal and without an account.</p>
-          <div className="mt-9 grid gap-2 sm:max-w-sm">
-            <span className="h-14" />
-            <span className="h-12" />
-          </div>
-        </div>
-      </div>
-    );
-    return (
-      <main className="relative min-h-dvh overflow-hidden bg-petrol">
-        <Tank level={0.56} color="--hi" submerged={under} />
-        <div className="relative text-on-petrol">{hero}</div>
-        <div ref={under} aria-hidden className="pointer-events-none absolute inset-0 text-on-hi" style={{ clipPath: 'inset(100% 0 0 0)' }}>{hero}</div>
-        <div className="absolute inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] grid gap-2 sm:max-w-sm lg:left-16">
-          <button type="button" onClick={() => go(1)} className="h-14 rounded-xl bg-[#0c2326] text-[17px] font-bold text-white transition-[scale] active:scale-[0.98]">Set up, about a minute</button>
-          {ACCOUNTS_ENABLED && <Link href="/sign-in" className="grid h-12 place-items-center font-bold text-[#0c2326] underline underline-offset-4">I have an account</Link>}
-        </div>
-      </main>
-    );
-  }
+  if (step === 0) return <Landing onStart={() => go(1)} />;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => go(step - 1)} aria-label="Back" className="btn-icon -ml-3"><ArrowLeft size={22} /></button>
-        <div role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} className="h-2 flex-1 overflow-hidden rounded-full bg-sunk"><div className="h-full origin-left bg-petrol transition-transform duration-500 ease-(--glide)" style={{ transform: `scaleX(${step / STEPS})` }} /></div>
+        <div role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} className="h-2 flex-1 overflow-hidden rounded-full bg-sunk"><div className="h-full origin-left bg-brand transition-transform duration-500 ease-(--glide)" style={{ transform: `scaleX(${step / STEPS})` }} /></div>
       </div>
       <AnimatePresence mode="wait" initial={false} custom={back}>
         <motion.form key={step} className="flex flex-1 flex-col pt-7" onSubmit={(e) => { e.preventDefault(); if (!problem) { if (step < STEPS) go(step + 1); else finish(); } }}

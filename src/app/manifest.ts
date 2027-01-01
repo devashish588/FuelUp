@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#0c4f55',
-    theme_color: '#e3e8e4',
+    background_color: '#560f2b',
+    theme_color: '#efe9ec',
     shortcuts: [
       { name: 'Today', url: '/dashboard' },
       { name: 'Log food', url: '/calories' },

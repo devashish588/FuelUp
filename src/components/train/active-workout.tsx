@@ -43,7 +43,7 @@ export function ActiveWorkout({ workout, onFinished }: { workout: Workout; onFin
           <p className="text-[15px] text-ink-2"><Elapsed since={workout.start_time} /> · {done} of {sets.length} sets</p>
         </div>
         <button type="button" className="btn" onClick={() => (done === sets.length && done > 0 ? finish() : setFinishing(true))}>Finish</button>
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-petrol transition-transform duration-500 ease-(--glide)" style={{ transform: `scaleX(${sets.length ? done / sets.length : 0})` }} />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-brand transition-transform duration-500 ease-(--glide)" style={{ transform: `scaleX(${sets.length ? done / sets.length : 0})` }} />
       </header>
 
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">

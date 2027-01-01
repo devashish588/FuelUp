@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { Letters } from '@/components/motion/letters';
 
 export function PageHeader({ title, showBack, rightAction, subtitle }: {
   title: string;
@@ -14,7 +15,7 @@ export function PageHeader({ title, showBack, rightAction, subtitle }: {
       <div className="flex min-w-0 items-center gap-1">
         {showBack && <button type="button" onClick={() => router.back()} aria-label="Back" className="btn-icon -ml-3"><ArrowLeft size={22} /></button>}
         <div className="min-w-0">
-          <h1 className="title text-[32px]">{title}</h1>
+          <h1 className="title text-[32px]"><Letters text={title} /></h1>
           {subtitle && <p className="mt-1 text-[15px] text-ink-2">{subtitle}</p>}
         </div>
       </div>

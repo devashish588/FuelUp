@@ -143,7 +143,7 @@ function PourButton({ onPour }: { onPour: () => void }) {
       onPointerDown={(e) => { if (e.button === 0) setPouring(true); }}
       onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onPour(); } }}
       onContextMenu={(e) => e.preventDefault()}
-      className="relative flex h-14 touch-none items-center justify-center gap-2 overflow-hidden rounded-xl bg-petrol font-bold text-on-petrol select-none">
+      className="relative flex h-14 touch-none items-center justify-center gap-2 overflow-hidden rounded-xl bg-brand font-bold text-on-brand select-none">
       <span aria-hidden className="absolute inset-0 origin-bottom bg-hi transition-transform duration-700 ease-out" style={{ transform: `scaleY(${pouring ? 1 : 0})` }} />
       <span className={cn('relative flex items-center gap-2 transition-colors duration-300', pouring && 'text-on-hi')}><Fuel size={20} /> Hold to pour</span>
     </button>

@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#e3e8e4",
+  themeColor: "#efe9ec",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -57,7 +57,7 @@ function Accounts({ children }: { children: React.ReactNode }) {
     <ClerkProvider
       appearance={{
         variables: {
-          colorPrimary: "var(--petrol)",
+          colorPrimary: "var(--brand)",
           colorBackground: "var(--panel)",
           colorForeground: "var(--ink)",
           colorMutedForeground: "var(--ink-2)",

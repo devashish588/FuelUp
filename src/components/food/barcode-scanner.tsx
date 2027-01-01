@@ -89,7 +89,7 @@ export function BarcodeScanner({ onFood, onLabel, onCreate }: { onFood: (food: F
   const code = parseBarcode(typed);
   return (
     <div className="grid gap-5">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-face text-on-petrol">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-face text-on-brand">
         <video ref={video} muted playsInline className="h-full w-full object-cover" />
         {camera ? <p role="alert" className="absolute inset-0 grid place-items-center p-8 text-center">{camera}</p> : (
           <div aria-hidden className="absolute inset-x-[12%] inset-y-[28%]">

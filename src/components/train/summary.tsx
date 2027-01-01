@@ -1,5 +1,6 @@
 'use client';
 import { BodyView } from '@/components/body/body-view';
+import { Burst } from '@/components/motion/burst';
 import { FaceRow, PumpFace } from '@/components/today/pump-face';
 import { Sheet } from '@/components/ui/sheet';
 import { useExerciseStore } from '@/stores/exercise-store';
@@ -29,7 +30,8 @@ export function SummaryBody({ workout }: { workout: Workout }) {
         <FaceRow label="Time" value={workout.duration_minutes ?? 0} unit="min" digits={2} />
       </PumpFace>
       {records.length > 0 && (
-        <section><h3 className="heading mb-1 text-[20px]">{records.length === 1 ? 'A new record' : `${records.length} new records`}</h3>
+        <section className="relative"><h3 className="heading mb-1 text-[20px]">{records.length === 1 ? 'A new record' : `${records.length} new records`}</h3>
+          <Burst />
           <ul className="ledger">{records.map((r) => <li key={r.exerciseId} className="ledger-row"><span className="flex-1 font-semibold">{name(r.exerciseId)}</span><span className="text-right"><span className="num block text-[20px]">{set(r.best.weight, r.best.reps)}</span><span className="text-[14px] text-ink-2">was {set(r.previous.weight, r.previous.reps)}</span></span></li>)}</ul>
         </section>
       )}

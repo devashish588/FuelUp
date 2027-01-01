@@ -59,9 +59,9 @@ export default function FoodPage() {
                 return (
                   <button key={key} type="button" disabled={key > today} aria-pressed={on} aria-label={`${format(day, 'EEEE d MMMM')}${filled ? ', has food logged' : ''}`} onClick={() => setDate(key)}
                     className="relative grid h-16 place-items-center content-center gap-0.5 disabled:opacity-40">
-                    {on && <motion.span layoutId="day" className="absolute inset-x-0.5 inset-y-0 rounded-xl bg-petrol" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
-                    <span className={cn('relative text-[13px]', on ? 'text-on-petrol-2' : 'text-ink-2')}>{format(day, 'EEEEE')}</span>
-                    <span className={cn('num relative text-[19px]', on && 'text-on-petrol')}>{format(day, 'd')}</span>
+                    {on && <motion.span layoutId="day" className="absolute inset-x-0.5 inset-y-0 rounded-xl bg-brand" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+                    <span className={cn('relative text-[13px]', on ? 'text-on-brand-2' : 'text-ink-2')}>{format(day, 'EEEEE')}</span>
+                    <span className={cn('num relative text-[19px]', on && 'text-on-brand')}>{format(day, 'd')}</span>
                     <span className={cn('relative h-1 w-1 rounded-full', filled ? (on ? 'bg-hi' : 'bg-ink-2') : 'bg-transparent')} />
                   </button>
                 );

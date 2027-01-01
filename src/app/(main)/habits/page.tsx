@@ -70,7 +70,7 @@ function History({ habit }: { habit: Habit }) {
             <button key={key} type="button" aria-pressed={fill === 1} aria-label={`${format(date, 'd MMMM')}: ${fill === 1 ? 'done' : byDate.get(key) ?? 'nothing logged'}`} title={format(date, 'EEE d MMM')}
               onClick={() => logHabit(habit.id, key, fill === 1 ? 0 : habit.target_value)}
               className={`relative h-6 overflow-hidden rounded-[5px] bg-sunk ${key === today ? 'ring-2 ring-ink' : ''}`}>
-              <span aria-hidden className="absolute inset-0 origin-bottom bg-petrol transition-transform duration-400 ease-(--glide)" style={{ transform: `scaleY(${fill})` }} />
+              <span aria-hidden className="absolute inset-0 origin-bottom bg-brand transition-transform duration-400 ease-(--glide)" style={{ transform: `scaleY(${fill})` }} />
             </button>
           );
         })}
