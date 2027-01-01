@@ -1,4 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
 import { NextResponse } from 'next/server';
 
 // Phase 1: Clerk middleware restored (was a permissive passthrough).
@@ -7,7 +8,7 @@ import { NextResponse } from 'next/server';
 // Phase 2 will tighten page protection once cloud sync lands.
 const isWebhookRoute = createRouteMatcher(['/api/webhooks(.*)']);
 
-export default clerkMiddleware(async (auth, req) => {
+const withAccounts = clerkMiddleware(async (auth, req) => {
   if (isWebhookRoute(req)) {
     // Clerk/Svix verification happens inside the webhook handler.
     return NextResponse.next();
@@ -16,6 +17,8 @@ export default clerkMiddleware(async (auth, req) => {
   // handling; API handlers call requireDbUser() for 401s.
   return NextResponse.next();
 });
+
+export default ACCOUNTS_ENABLED ? withAccounts : () => NextResponse.next();
 
 export const config = {
   matcher: [

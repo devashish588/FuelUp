@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { useAuth, useClerk, useUser } from '@clerk/nextjs';
+import { useAuth, useClerk, useUser } from '@/lib/auth/client';
 import { ChevronRight } from 'lucide-react';
 import { BackupPanel } from '@/components/data/backup-panel';
 import { PageHeader } from '@/components/layout/header';
@@ -12,6 +12,7 @@ import { Section } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
 import { ACTIVITY_LABELS, GOAL_LABELS } from '@/lib/constants';
 import { resolveTargetRate } from '@/lib/calculations/energy';
+import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
 import { clearOwnerLocalData } from '@/lib/migration/reset';
 import { useSessionStore } from '@/lib/session/session-store';
 import { setTheme, useTheme } from '@/lib/theme';
@@ -76,7 +77,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" showBack />
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-2 lg:gap-x-12">
-        <Account />
+        {ACCOUNTS_ENABLED && <Account />}
         <Section title="Look">
           <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">{([['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([t, label]) => <button key={t} type="button" role="radio" aria-checked={theme === t} className="chip justify-center px-1" onClick={() => setTheme(t)}>{label}</button>)}</div>
         </Section>

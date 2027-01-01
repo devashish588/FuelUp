@@ -15,15 +15,23 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:5555. Only the two Clerk keys are required. Everything is
-stored on the device first; add `DATABASE_URL` to sync accounts between devices, and
-`AI_API_KEY` for photo and text food logging.
+Then open http://localhost:5555. No keys are required: everything is stored on the
+device. Add the two Clerk keys to turn on accounts, `DATABASE_URL` to sync them between
+devices, and `AI_API_KEY` for photo and text food logging.
 
 After setting `DATABASE_URL`, or pulling a change to `prisma/schema.prisma`:
 
 ```bash
 npx prisma db push
 ```
+
+## Deploy to Cloudflare Workers
+
+Build command `npm run cf:build`, deploy command `npm run cf:deploy`. Settings are in
+`wrangler.jsonc`; try it locally with `npm run cf:preview`.
+
+`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is baked in, so set it as a **build** variable. Set the
+rest (`CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET`, `DATABASE_URL`, `AI_API_KEY`) as Worker secrets.
 
 ## Check it
 

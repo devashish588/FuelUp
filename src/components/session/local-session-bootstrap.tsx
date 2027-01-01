@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '@/lib/auth/client';
 import { initLocalSession } from '@/lib/session/session-init';
 
 /** How long to wait for sign-in before opening local data without it. */

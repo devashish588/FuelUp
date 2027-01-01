@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
 import { createOrUpdateUser } from '@/lib/services/user-service';
 import { toErrorResponse } from '@/lib/errors/app-error';
 import { logger } from '@/lib/logger/logger';
@@ -12,7 +13,7 @@ import { logger } from '@/lib/logger/logger';
  */
 export async function GET() {
   try {
-    const { userId } = await auth();
+    const { userId } = ACCOUNTS_ENABLED ? await auth() : { userId: null };
     if (!userId) {
       return NextResponse.json({ error: 'Please sign in to continue.', code: 'UNAUTHORIZED' }, { status: 401 });
     }

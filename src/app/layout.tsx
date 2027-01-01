@@ -4,6 +4,7 @@ import "@fontsource-variable/archivo/standard.css";
 import { LocalSessionBootstrap } from "@/components/session/local-session-bootstrap";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { PwaUpdateBanner } from "@/components/pwa/pwa-update-banner";
+import { ACCOUNTS_ENABLED } from "@/lib/auth/enabled";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
@@ -31,43 +32,54 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const app = (
+    <>
+      <LocalSessionBootstrap />
+      <SwRegister />
+      <PwaUpdateBanner />
+      {children}
+    </>
+  );
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <ClerkProvider
-          appearance={{
-            variables: {
-              colorPrimary: "var(--petrol)",
-              colorBackground: "var(--panel)",
-              colorForeground: "var(--ink)",
-              colorMutedForeground: "var(--ink-2)",
-              colorInput: "var(--panel)",
-              colorInputForeground: "var(--ink)",
-              colorNeutral: "var(--ink)",
-              colorDanger: "var(--flare)",
-              borderRadius: "12px",
-              fontFamily: "var(--font-sans)",
-            },
-            elements: {
-              rootBox: "!w-full",
-              cardBox: "!w-full !shadow-none !border-0",
-              card: "!bg-transparent !shadow-none !px-0",
-              footer: "!bg-transparent",
-              formButtonPrimary: "btn !text-[16px] !normal-case",
-              socialButtonsBlockButton: "!min-h-[48px]",
-              formFieldInput: "!min-h-[48px] !text-[16px]",
-            },
-          }}
-        >
-          <LocalSessionBootstrap />
-          <SwRegister />
-          <PwaUpdateBanner />
-          {children}
-        </ClerkProvider>
+        {ACCOUNTS_ENABLED ? <Accounts>{app}</Accounts> : app}
       </body>
     </html>
+  );
+}
+
+function Accounts({ children }: { children: React.ReactNode }) {
+  return (
+    <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: "var(--petrol)",
+          colorBackground: "var(--panel)",
+          colorForeground: "var(--ink)",
+          colorMutedForeground: "var(--ink-2)",
+          colorInput: "var(--panel)",
+          colorInputForeground: "var(--ink)",
+          colorNeutral: "var(--ink)",
+          colorDanger: "var(--flare)",
+          borderRadius: "12px",
+          fontFamily: "var(--font-sans)",
+        },
+        elements: {
+          rootBox: "!w-full",
+          cardBox: "!w-full !shadow-none !border-0",
+          card: "!bg-transparent !shadow-none !px-0",
+          footer: "!bg-transparent",
+          formButtonPrimary: "btn !text-[16px] !normal-case",
+          socialButtonsBlockButton: "!min-h-[48px]",
+          formFieldInput: "!min-h-[48px] !text-[16px]",
+        },
+      }}
+    >
+      {children}
+    </ClerkProvider>
   );
 }
