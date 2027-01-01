@@ -4,3 +4,6 @@
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = 'postgresql://localhost:5432/fuelup_test_dummy';
 }
+
+// Server tests exercise signed-in behaviour; Clerk itself is mocked.
+process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ??= 'pk_test_placeholder';

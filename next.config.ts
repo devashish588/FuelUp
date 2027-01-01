@@ -10,6 +10,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets the Cloudflare build pick these packages' Workers versions.
+  serverExternalPackages: ["@prisma/client", ".prisma/client"],
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   async headers() {
     return [

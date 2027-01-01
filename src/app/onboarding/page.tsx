@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/lib/auth/client';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Wordmark } from '@/components/layout/mark';
@@ -11,6 +11,7 @@ import { Counter } from '@/components/motion/counter';
 import { useProfileStore } from '@/stores/profile-store';
 import { useMetricsStore } from '@/stores/metrics-store';
 import { generateRecommendation } from '@/lib/services/recommendation-engine';
+import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
 import { useOnboardingGate } from '@/lib/session/use-onboarding-gate';
 import { calculateAge, calculateBMI, generateId, toDateString } from '@/lib/utils';
 import type { ActivityLevel, GoalType, Profile } from '@/lib/types';
@@ -95,7 +96,7 @@ export default function OnboardingPage() {
         <div ref={under} aria-hidden className="pointer-events-none absolute inset-0 text-on-hi" style={{ clipPath: 'inset(100% 0 0 0)' }}>{hero}</div>
         <div className="absolute inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] grid gap-2 sm:max-w-sm lg:left-16">
           <button type="button" onClick={() => go(1)} className="h-14 rounded-xl bg-[#0c2326] text-[17px] font-bold text-white transition-[scale] active:scale-[0.98]">Set up, about a minute</button>
-          <Link href="/sign-in" className="grid h-12 place-items-center font-bold text-[#0c2326] underline underline-offset-4">I have an account</Link>
+          {ACCOUNTS_ENABLED && <Link href="/sign-in" className="grid h-12 place-items-center font-bold text-[#0c2326] underline underline-offset-4">I have an account</Link>}
         </div>
       </main>
     );
