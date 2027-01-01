@@ -136,27 +136,27 @@ export function BackupPanel() {
   return (
     <Card>
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-9 h-9 rounded-lg bg-[rgba(240,165,0,0.1)] flex items-center justify-center">
-          <ShieldCheck className="w-4 h-4 text-[#f59e0b]" />
+        <div className="w-9 h-9 rounded-lg bg-hi/25 flex items-center justify-center">
+          <ShieldCheck className="w-4 h-4 text-ink" />
         </div>
         <div>
-          <span className="text-[14px] font-medium text-white block">Backup &amp; Restore</span>
-          <span className="text-[11px] text-[#555]">
+          <span className="text-[14px] font-medium text-ink block">Backup &amp; Restore</span>
+          <span className="text-[14px] text-ink-2">
             {lastExport ? `Last export ${formatDate(lastExport)}` : 'Versioned local backup'}
           </span>
         </div>
       </div>
-      <p className="text-[11px] text-[#555] leading-relaxed mb-3">
+      <p className="text-[14px] text-ink-2 leading-relaxed mb-3">
         Export a copy of your FuelUp data before resetting. Your backup stays on your device —
         it is never uploaded. Restore replaces local data; pending unsynced changes are discarded.
       </p>
 
       {phase.name === 'idle' || phase.name === 'reading' || phase.name === 'error' ? (
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={handleExport} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] flex items-center justify-center gap-2 text-[13px] font-bold disabled:opacity-50">
+          <button onClick={handleExport} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold disabled:opacity-50">
             <Download className="w-4 h-4" /> {phase.name === 'reading' ? 'Reading…' : 'Export'}
           </button>
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] flex items-center justify-center gap-2 text-[13px] font-bold disabled:opacity-50">
+          <button onClick={() => fileRef.current?.click()} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold disabled:opacity-50">
             <Upload className="w-4 h-4" /> Import
           </button>
         </div>
@@ -175,40 +175,40 @@ export function BackupPanel() {
 
       <div aria-live="polite">
         {phase.name === 'error' && (
-          <div role="alert" className="rounded-xl bg-[#1a1208] border border-[#3a2a10] p-3 mt-3 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-[#ea580c] shrink-0 mt-0.5" />
+          <div role="alert" className="rounded-xl bg-panel border border-ink p-3 mt-3 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-flare shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="text-[12px] text-[#f59e0b]">{phase.message}</p>
-              <button onClick={reset} className="mt-2 text-[12px] font-bold text-white underline">Back</button>
+              <p className="text-[15px] text-ink">{phase.message}</p>
+              <button onClick={reset} className="mt-2 text-[15px] font-bold text-ink underline">Back</button>
             </div>
           </div>
         )}
 
         {phase.name === 'preview' && (
-          <div className="rounded-xl bg-[#161616] border border-[#222] p-3 mt-3">
-            <p className="text-[13px] font-bold text-white">FuelUp Backup</p>
-            <p className="text-[11px] text-[#555] mt-0.5">
+          <div className="rounded-xl bg-sunk border border-line p-3 mt-3">
+            <p className="text-[15px] font-bold text-ink">FuelUp Backup</p>
+            <p className="text-[14px] text-ink-2 mt-0.5">
               Exported {formatDate(phase.summary.exportedAt)} · version {phase.summary.version}
             </p>
-            <p className="text-[11px] text-[#555]">Contains:</p>
+            <p className="text-[14px] text-ink-2">Contains:</p>
             <ul className="mt-1 space-y-0.5">
               {phase.summary.counts.map((c) => (
-                <li key={c.label} className="text-[12px] text-[#AAA]">
+                <li key={c.label} className="text-[15px] text-ink-2">
                   {c.count.toLocaleString()} {c.label}
                 </li>
               ))}
               {phase.summary.counts.length === 0 && (
-                <li className="text-[12px] text-[#AAA]">Empty backup (no rows).</li>
+                <li className="text-[15px] text-ink-2">Empty backup (no rows).</li>
               )}
             </ul>
-            <p className="text-[11px] text-[#ea580c] mt-2">
+            <p className="text-[14px] text-flare mt-2">
               Restore replaces all local data for this device. This cannot be undone.
             </p>
             <div className="grid grid-cols-2 gap-2 mt-3">
-              <button onClick={reset} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] text-[13px] font-bold disabled:opacity-50">
+              <button onClick={reset} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold disabled:opacity-50">
                 Cancel
               </button>
-              <button onClick={() => handleRestore(phase.envelope)} disabled={busy} className="gradient-btn py-3 min-h-[48px] text-[13px]">
+              <button onClick={() => handleRestore(phase.envelope)} disabled={busy} className="btn py-3 min-h-[48px] text-[15px]">
                 Restore
               </button>
             </div>
@@ -216,14 +216,14 @@ export function BackupPanel() {
         )}
 
         {phase.name === 'restoring' && (
-          <div className="rounded-xl bg-[#161616] border border-[#222] p-3 mt-3">
-            <p className="text-[13px] font-bold text-white">Restoring FuelUp…</p>
-            <p role="status" className="text-[12px] text-[#777] mt-1">
+          <div className="rounded-xl bg-sunk border border-line p-3 mt-3">
+            <p className="text-[15px] font-bold text-ink">Restoring FuelUp…</p>
+            <p role="status" className="text-[15px] text-ink-2 mt-1">
               {phase.stage} ({phase.done}/{phase.total})
             </p>
-            <div className="h-1.5 rounded-full bg-[#222] mt-2 overflow-hidden" aria-hidden>
+            <div className="h-1.5 rounded-full bg-sunk mt-2 overflow-hidden" aria-hidden>
               <div
-                className="h-full bg-gradient-to-r from-[#f59e0b] to-[#ea580c] transition-all"
+                className="h-full bg-petrol transition-all"
                 style={{ width: `${phase.total > 0 ? Math.round((phase.done / phase.total) * 100) : 0}%` }}
               />
             </div>
@@ -231,13 +231,13 @@ export function BackupPanel() {
         )}
 
         {phase.name === 'done' && (
-          <div className="rounded-xl bg-[#0e1a12] border border-[#1d3a26] p-3 mt-3">
-            <p className="text-[13px] font-bold text-white">Restore complete.</p>
-            <p className="text-[12px] text-[#777] mt-1">{phase.imported.toLocaleString()} records restored. Your dashboard, history, and analytics are rebuilt from this data.</p>
+          <div className="rounded-xl bg-panel border border-ink p-3 mt-3">
+            <p className="text-[15px] font-bold text-ink">Restore complete.</p>
+            <p className="text-[15px] text-ink-2 mt-1">{phase.imported.toLocaleString()} records restored. Your dashboard, history, and analytics are rebuilt from this data.</p>
             {phase.skipped > 0 && (
-              <p className="text-[12px] text-[#f59e0b] mt-1">{phase.skipped} records skipped — their ids already belong to another local user.</p>
+              <p className="text-[15px] text-ink mt-1">{phase.skipped} records skipped — their ids already belong to another local user.</p>
             )}
-            <button onClick={reset} className="mt-2 text-[12px] font-bold text-white underline">Done</button>
+            <button onClick={reset} className="mt-2 text-[15px] font-bold text-ink underline">Done</button>
           </div>
         )}
       </div>

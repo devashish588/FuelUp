@@ -16,7 +16,8 @@ export interface RoutineExercise {
 }
 
 export interface DayPlan {
-  day: DayOfWeek;
+  /** A weekday, or `routine-<id>` for one not tied to a day. */
+  day: string;
   label: string;
   exercises: RoutineExercise[];
 }
@@ -38,9 +39,14 @@ interface WorkoutPlannerState {
   ready: boolean;
   lastError: string | null;
   load: (ownerId: string) => Promise<void>;
-  addExerciseToDay: (day: DayOfWeek, exerciseName: string, exerciseId: string, sets: number, reps: string) => void;
-  removeExerciseFromDay: (day: DayOfWeek, exerciseId: string) => void;
-  updateDayLabel: (day: DayOfWeek, label: string) => void;
+  addExerciseToDay: (day: string, exerciseName: string, exerciseId: string, sets: number, reps: string) => void;
+  removeExerciseFromDay: (day: string, exerciseId: string) => void;
+  updateDayLabel: (day: string, label: string) => void;
+  updateExercise: (day: string, id: string, updates: Partial<Pick<RoutineExercise, 'sets' | 'reps'>>) => void;
+  moveExercise: (day: string, id: string, by: -1 | 1) => void;
+  /** Returns the new routine's `day` key. */
+  addRoutine: (label: string) => string;
+  removeRoutine: (day: string) => void;
   addPR: (exerciseName: string, exerciseId: string, weight: number, reps: number, date: string) => void;
   removePR: (id: string) => void;
   getPRForExercise: (exerciseName: string) => PR | undefined;
@@ -68,6 +74,16 @@ function persistPlan(ownerId: string | null, weeklyPlan: DayPlan[], prs: PR[], o
     'workout plan',
     onError
   );
+}
+
+function edit(
+  set: (partial: Partial<WorkoutPlannerState>) => void,
+  get: () => WorkoutPlannerState,
+  change: (days: DayPlan[]) => DayPlan[]
+) {
+  const weeklyPlan = change(get().weeklyPlan);
+  set({ weeklyPlan });
+  persistPlan(get().ownerId, weeklyPlan, get().prs, (message) => set({ lastError: message }));
 }
 
 export const useWorkoutPlannerStore = create<WorkoutPlannerState>()((set, get) => ({
@@ -126,6 +142,29 @@ export const useWorkoutPlannerStore = create<WorkoutPlannerState>()((set, get) =
     const s = get();
     persistPlan(s.ownerId, s.weeklyPlan, s.prs, (message) => set({ lastError: message }));
   },
+
+  updateExercise: (day, id, updates) => {
+    edit(set, get, (days) => days.map((p) => (p.day === day ? { ...p, exercises: p.exercises.map((e) => (e.id === id ? { ...e, ...updates } : e)) } : p)));
+  },
+
+  moveExercise: (day, id, by) => {
+    edit(set, get, (days) => days.map((p) => {
+      const from = p.exercises.findIndex((e) => e.id === id);
+      const to = from + by;
+      if (p.day !== day || from < 0 || to < 0 || to >= p.exercises.length) return p;
+      const exercises = [...p.exercises];
+      [exercises[from], exercises[to]] = [exercises[to], exercises[from]];
+      return { ...p, exercises };
+    }));
+  },
+
+  addRoutine: (label) => {
+    const day = `routine-${generateId()}`;
+    edit(set, get, (days) => [...days, { day, label, exercises: [] }]);
+    return day;
+  },
+
+  removeRoutine: (day) => edit(set, get, (days) => days.filter((p) => p.day !== day || !day.startsWith('routine-'))),
 
   updateDayLabel: (day, label) => {
     set((s) => ({

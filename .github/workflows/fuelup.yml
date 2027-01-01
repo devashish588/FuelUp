@@ -1,0 +1,38 @@
+name: FuelUp
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuelup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ['npx eslint src', 'npx tsc --noEmit', 'npm test', 'npm run build']
+    name: ${{ matrix.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # next-env.d.ts is generated, and the type check needs it.
+      - run: npx next typegen
+      - run: ${{ matrix.run }}
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          # Shaped like a key but belongs to nobody; the build only parses it.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZXhhbXBsZS5jb20k
+          CLERK_SECRET_KEY: sk_live_placeholder

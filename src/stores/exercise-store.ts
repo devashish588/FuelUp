@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Exercise, Workout, WorkoutExercise, ExerciseSet } from '@/lib/types';
 import { EXERCISE_DATABASE } from '@/lib/constants/exercise-database';
+import { bestsFrom, lastSets } from '@/lib/exercise/records';
 import { summarizeExerciseSessions, type SessionSummary } from '@/lib/exercise/progression';
 import { generateId, toDateString } from '@/lib/utils';
 import { calculateWorkoutDurationMinutes } from '@/lib/calculations/workout';
@@ -10,21 +11,31 @@ import { LOCAL_OWNER_ID, PERSIST_VERSION, STORAGE_KEYS } from '@/config/app';
 import {
   listCustomExercises,
   listWorkouts,
+  removeWorkout,
   saveCustomExercise,
   saveFinishedWorkout,
 } from '@/lib/repositories/workout-repository';
 import { writeThrough } from './write-through';
 
+export interface PlannedExercise {
+  exercise_id: string;
+  sets: number;
+  /** As written in the plan, e.g. "8-12". */
+  reps: string;
+}
+
 interface ExerciseState {
   exercises: Exercise[];
   workouts: Workout[];
-  activeWorkout: (Workout & { restTimers?: Record<string, { remaining: number; original: number; running: boolean; startTime?: number }> }) | null;
+  activeWorkout: Workout | null;
   ownerId: string | null;
   ready: boolean;
   lastError: string | null;
   load: (ownerId: string) => Promise<void>;
-  startWorkout: (name: string) => void;
-  finishWorkout: () => void;
+  startWorkout: (name: string, plan?: PlannedExercise[]) => void;
+  /** Saves ticked sets (or, if nothing was ticked, sets with reps). Null when there is nothing to save. */
+  finishWorkout: () => Workout | null;
+  removeWorkout: (id: string) => void;
   cancelWorkout: () => void;
   addExerciseToWorkout: (exerciseId: string) => void;
   addSetToExercise: (workoutExerciseId: string, set: Omit<ExerciseSet, 'id' | 'workout_exercise_id' | 'created_at'>) => void;
@@ -37,11 +48,6 @@ interface ExerciseState {
   getExerciseSessions: (exerciseId: string) => SessionSummary[];
   /** True when the active workout already contains this exercise (dup guard). */
   hasExerciseInWorkout: (exerciseId: string) => boolean;
-  /** Rest timer actions */
-  startRest: (workoutExerciseId: string, seconds: number) => void;
-  pauseRest: (workoutExerciseId: string) => void;
-  resumeRest: (workoutExerciseId: string) => void;
-  resetRest: (workoutExerciseId: string) => void;
   addCustomExercise: (exercise: Omit<Exercise, 'id' | 'created_at' | 'created_by'>) => Exercise;
 }
 
@@ -71,11 +77,29 @@ export const useExerciseStore = create<ExerciseState>()(
         }
       },
 
-      startWorkout: (name) => {
+      startWorkout: (name, plan = []) => {
         const now = new Date().toISOString();
+        const id = generateId();
+        const { workouts, exercises } = get();
+        const planned = plan.flatMap((p, order): WorkoutExercise[] => {
+          const exercise = exercises.find((e) => e.id === p.exercise_id);
+          if (!exercise) return [];
+          const weId = generateId();
+          // Start from what was lifted last time; the plan supplies the rest.
+          const last = lastSets(workouts, p.exercise_id);
+          const sets = Array.from({ length: Math.max(1, p.sets) }, (_, i): ExerciseSet => {
+            const previous = last[i] ?? last[last.length - 1];
+            return {
+              id: generateId(), workout_exercise_id: weId, set_number: i + 1,
+              weight_kg: previous?.weight_kg ?? null, reps: previous?.reps ?? (parseInt(p.reps) || null),
+              duration_seconds: null, distance_km: null, is_warmup: false, is_pr: false, rpe: null, created_at: now,
+            };
+          });
+          return [{ id: weId, workout_id: id, exercise_id: exercise.id, exercise, sort_order: order, notes: '', sets, created_at: now }];
+        });
         set({
           activeWorkout: {
-            id: generateId(),
+            id,
             user_id: LOCAL_OWNER_ID,
             name,
             date: toDateString(),
@@ -84,8 +108,7 @@ export const useExerciseStore = create<ExerciseState>()(
             duration_minutes: null,
             calories_burned: null,
             notes: '',
-            exercises: [],
-            restTimers: {},
+            exercises: planned,
             created_at: now,
           },
         });
@@ -93,10 +116,27 @@ export const useExerciseStore = create<ExerciseState>()(
 
       finishWorkout: () => {
         const active = get().activeWorkout;
-        if (!active) return;
+        if (!active) return null;
         const now = new Date().toISOString();
-        const duration = calculateWorkoutDurationMinutes(active.start_time, now);
-        const finished: Workout = { ...active, end_time: now, duration_minutes: duration };
+        const ticked = active.exercises.some((we) => we.sets.some((st) => st.done));
+        const before = bestsFrom(get().workouts);
+        const exercises = active.exercises.flatMap((we, sort_order) => {
+          const best = before.get(we.exercise_id);
+          const sets = we.sets
+            .filter((st) => (ticked ? st.done : true) && (st.reps ?? 0) > 0)
+            .map((st, i): ExerciseSet => {
+              const saved = { ...st };
+              delete saved.done;
+              const weight = st.weight_kg ?? 0;
+              return { ...saved, set_number: i + 1, is_pr: !!best && !st.is_warmup && (weight > best.weight || (weight === best.weight && st.reps! > best.reps)) };
+            });
+          return sets.length > 0 ? [{ ...we, sets, sort_order }] : [];
+        });
+        if (exercises.length === 0) return null;
+        const finished: Workout = {
+          id: active.id, user_id: active.user_id, name: active.name, date: active.date, start_time: active.start_time, calories_burned: active.calories_burned,
+          notes: active.notes, created_at: active.created_at, exercises, end_time: now, duration_minutes: calculateWorkoutDurationMinutes(active.start_time, now),
+        };
         set((s) => ({ workouts: [...s.workouts, finished], activeWorkout: null }));
         const ownerId = get().ownerId;
         if (ownerId) {
@@ -108,73 +148,16 @@ export const useExerciseStore = create<ExerciseState>()(
             (message) => set({ lastError: message })
           );
         }
+        return finished;
+      },
+
+      removeWorkout: (id) => {
+        set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) }));
+        const ownerId = get().ownerId;
+        if (ownerId) writeThrough(removeWorkout(ownerId, id), 'workout', (message) => set({ lastError: message }));
       },
 
       cancelWorkout: () => set({ activeWorkout: null }),
-
-      startRest: (workoutExerciseId: string, seconds: number) => {
-        set((s) => {
-          if (!s.activeWorkout) return s;
-          // workoutExerciseId is already the ID we need for the restTimers map
-          return {
-            activeWorkout: {
-              ...s.activeWorkout,
-              restTimers: {
-                ...s.activeWorkout.restTimers,
-                [workoutExerciseId]: { remaining: seconds, original: seconds, running: true, startTime: Date.now() },
-              },
-            },
-          };
-        });
-      },
-
-      pauseRest: (workoutExerciseId: string) => {
-        set((s) => {
-          if (!s.activeWorkout || !s.activeWorkout.restTimers?.[workoutExerciseId]?.running) return s;
-          const timer = s.activeWorkout.restTimers[workoutExerciseId];
-          const elapsed = Date.now() - (timer.startTime ?? Date.now());
-          return {
-            activeWorkout: {
-              ...s.activeWorkout,
-              restTimers: {
-                ...s.activeWorkout.restTimers,
-                [workoutExerciseId]: { ...timer, remaining: Math.max(0, timer.remaining - elapsed), running: false, startTime: undefined },
-              },
-            },
-          };
-        });
-      },
-
-      resumeRest: (workoutExerciseId: string) => {
-        set((s) => {
-          if (!s.activeWorkout || !s.activeWorkout.restTimers?.[workoutExerciseId] || s.activeWorkout.restTimers[workoutExerciseId].running) return s;
-          return {
-            activeWorkout: {
-              ...s.activeWorkout,
-              restTimers: {
-                ...s.activeWorkout.restTimers,
-                [workoutExerciseId]: { ...s.activeWorkout.restTimers[workoutExerciseId], running: true, startTime: Date.now() },
-              },
-            },
-          };
-        });
-      },
-
-      resetRest: (workoutExerciseId: string) => {
-        set((s) => {
-          if (!s.activeWorkout || !s.activeWorkout.restTimers?.[workoutExerciseId]) return s;
-          const timer = s.activeWorkout.restTimers[workoutExerciseId];
-          return {
-            activeWorkout: {
-              ...s.activeWorkout,
-              restTimers: {
-                ...s.activeWorkout.restTimers,
-                [workoutExerciseId]: { remaining: timer.original, original: timer.original, running: false, startTime: undefined },
-              },
-            },
-          };
-        });
-      },
 
       addExerciseToWorkout: (exerciseId) => {
         set((s) => {

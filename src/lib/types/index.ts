@@ -264,6 +264,8 @@ export interface ExerciseSet {
   is_warmup: boolean;
   is_pr: boolean;
   rpe: number | null;
+  /** Ticked off during an active workout. Never saved. */
+  done?: boolean;
   created_at: string;
 }
 

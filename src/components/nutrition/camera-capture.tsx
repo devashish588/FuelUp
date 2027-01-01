@@ -211,34 +211,34 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
 
   return (
     <div className="space-y-3">
-      <h3 className="text-[14px] font-bold text-white">{heading}</h3>
-      <p className="text-[11px] text-[#555] leading-relaxed">{privacyNote}</p>
+      <h3 className="text-[14px] font-bold text-ink">{heading}</h3>
+      <p className="text-[14px] text-ink-2 leading-relaxed">{privacyNote}</p>
 
-      <div className="rounded-xl overflow-hidden bg-[#101010] border border-[#222] relative">
+      <div className="rounded-xl overflow-hidden bg-panel border border-line relative">
         {status === 'live' ? (
           <>
             <video ref={videoRef} playsInline muted autoPlay className="w-full h-64 object-cover bg-black" aria-label="Camera preview" />
-            <div className="pointer-events-none absolute inset-6 border-2 border-dashed border-[#f59e0b]/60 rounded-xl" aria-hidden="true" />
+            <div className="pointer-events-none absolute inset-6 border-2 border-dashed border-ink rounded-xl" aria-hidden="true" />
           </>
         ) : (
           <>
             {/* Keep the ref mounted so startCamera can attach the stream. */}
             <video ref={videoRef} playsInline muted className="hidden" aria-hidden="true" />
             <div className="h-64 flex flex-col items-center justify-center gap-2 p-6 text-center">
-              <Camera className="w-8 h-8 text-[#444]" />
-              {status === 'starting' && <p className="text-[12px] text-[#777]">Starting camera…</p>}
+              <Camera className="w-8 h-8 text-ink-2" />
+              {status === 'starting' && <p className="text-[15px] text-ink-2">Starting camera…</p>}
               {status === 'denied' && (
-                <p className="text-[12px] text-[#f59e0b] leading-relaxed">
+                <p className="text-[15px] text-ink leading-relaxed">
                   Camera access was denied. Allow camera access in your browser settings, or upload a photo instead.
                 </p>
               )}
               {status === 'unsupported' && (
-                <p className="text-[12px] text-[#777] leading-relaxed">
+                <p className="text-[15px] text-ink-2 leading-relaxed">
                   This browser can&apos;t open the camera here. Upload a photo instead.
                 </p>
               )}
               {(status === 'idle' || status === 'error') && (
-                <p className="text-[12px] text-[#777]">Point at the plate, then capture.</p>
+                <p className="text-[15px] text-ink-2">Point at the plate, then capture.</p>
               )}
             </div>
           </>
@@ -247,8 +247,8 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
 
       <div aria-live="polite">
         {error && (
-          <div role="alert" className="rounded-xl bg-[#1a1208] border border-[#3a2a10] p-3">
-            <p className="text-[12px] text-[#f59e0b]">{error}</p>
+          <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
+            <p className="text-[15px] text-ink">{error}</p>
           </div>
         )}
       </div>
@@ -259,7 +259,7 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
             <button
               onClick={captureFrame}
               disabled={busy}
-              className="gradient-btn py-3 min-h-[48px] flex items-center justify-center gap-2"
+              className="btn py-3 min-h-[48px] flex items-center justify-center gap-2"
               aria-label="Capture photo"
             >
               <Camera className="w-4 h-4" /> {busy ? 'Capturing…' : 'Capture'}
@@ -269,7 +269,7 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
                 stopStream();
                 setStatus('idle');
               }}
-              className="py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] flex items-center justify-center gap-2 text-[13px] font-bold"
+              className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold"
             >
               <X className="w-4 h-4" /> Close
             </button>
@@ -279,14 +279,14 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
             <button
               onClick={startCamera}
               disabled={busy || status === 'starting'}
-              className="gradient-btn py-3 min-h-[48px] flex items-center justify-center gap-2"
+              className="btn py-3 min-h-[48px] flex items-center justify-center gap-2"
             >
               <Camera className="w-4 h-4" /> Open camera
             </button>
             <button
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] flex items-center justify-center gap-2 text-[13px] font-bold"
+              className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold"
             >
               <Upload className="w-4 h-4" /> Upload
             </button>
@@ -305,7 +305,7 @@ export function CameraCapture({ onCaptured, heading, privacyNote }: CameraCaptur
           e.target.value = '';
         }}
       />
-      <p className="text-[11px] text-[#555] flex items-center gap-1">
+      <p className="text-[14px] text-ink-2 flex items-center gap-1">
         <RefreshCw className="w-3 h-3" /> You can retake or choose another photo before analysis.
       </p>
     </div>

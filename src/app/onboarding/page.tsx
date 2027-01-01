@@ -1,456 +1,162 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
-import './onboarding.css';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import { ChevronRight, ChevronLeft, Flame, User, Ruler, Target, Zap, Dumbbell, BarChart3, Heart, ArrowDown, TrendingUp, Scale } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Wordmark } from '@/components/layout/mark';
+import { Tank } from '@/components/motion/tank';
+import { Counter } from '@/components/motion/counter';
 import { useProfileStore } from '@/stores/profile-store';
+import { useMetricsStore } from '@/stores/metrics-store';
 import { generateRecommendation } from '@/lib/services/recommendation-engine';
-import { calculateAge, generateId, cn } from '@/lib/utils';
-import { ACTIVITY_LABELS } from '@/lib/constants';
-import type { Profile, ActivityLevel } from '@/lib/types';
+import { useOnboardingGate } from '@/lib/session/use-onboarding-gate';
+import { calculateAge, calculateBMI, generateId, toDateString } from '@/lib/utils';
+import type { ActivityLevel, GoalType, Profile } from '@/lib/types';
 
-const STEPS = ['Welcome', 'Basic Info', 'Body Metrics', 'Your Goal'];
-
-const emptySubscribe = () => () => {};
-function useIsMounted() {
-  return useSyncExternalStore(emptySubscribe, () => true, () => false);
-}
-
-// Animated background particles
-const PARTICLES = Array.from({ length: 20 }).map((_, i) => ({
-  left: `${(i * 17 + 7) % 100}%`,
-  top: `${(i * 23 + 13) % 100}%`,
-  animationDelay: `${(i * 1.3) % 8}s`,
-  animationDuration: `${6 + ((i * 1.7) % 8)}s`,
-  width: `${2 + (i % 4)}px`,
-  height: `${2 + (i % 4)}px`,
-}));
-
-function FloatingParticles() {
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      {PARTICLES.map((style, i) => (
-        <div key={i} className="particle" style={style} />
-      ))}
-    </div>
-  );
-}
-
-// Feature card component for welcome screen
-function FeatureCard({ icon: Icon, title, desc }: { icon: React.ElementType; title: string; desc: string }) {
-  return (
-    <div className="feature-card group">
-      <div className="feature-icon-wrap">
-        <Icon className="w-5 h-5 text-[#F0A500] group-hover:text-[#FFB81C] transition-colors" />
-      </div>
-      <h3 className="text-sm font-semibold text-[#E6D5B8] mt-3 mb-1">{title}</h3>
-      <p className="text-xs text-[#9A8C7A] leading-relaxed">{desc}</p>
-    </div>
-  );
-}
+const ACTIVITY: [ActivityLevel, string, string][] = [
+  ['sedentary', 'Mostly sitting', 'Desk job, little exercise'],
+  ['lightly_active', 'Lightly active', 'Exercise 1 to 3 days a week'],
+  ['moderately_active', 'Active', 'Exercise 3 to 5 days a week'],
+  ['very_active', 'Very active', 'Hard exercise most days'],
+  ['extremely_active', 'Extremely active', 'Physical job and training'],
+];
+const PLAN: Record<GoalType, string> = {
+  cut: 'A little less than you burn, so you lose fat at a pace you can keep up.',
+  bulk: 'A little more than you burn, with the protein to turn it into muscle.',
+  recomp: 'About what you burn, with enough protein to build muscle while your weight stays steady.',
+  maintain: 'About what you burn, to keep your weight where it is.',
+  custom: 'Your own target.',
+};
+const STEPS = 4;
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const gate = useOnboardingGate();
   const { user } = useUser();
-  const completeOnboarding = useProfileStore((s) => s.completeOnboarding);
   const [step, setStep] = useState(0);
-  const mounted = useIsMounted();
-  const [transitioning, setTransitioning] = useState(false);
-  const [form, setForm] = useState({
-    full_name: '', date_of_birth: '', gender: '' as 'male' | 'female' | 'other',
-    weight_kg: '', height_cm: '', body_fat_percentage: '',
-    activity_level: '' as ActivityLevel,
-  });
+  const [back, setBack] = useState(false);
+  const [f, setF] = useState({ name: '', born: '', gender: '' as '' | 'male' | 'female' | 'other', weight: '', height: '', fat: '', activity: '' as '' | ActivityLevel });
+  const [finishing, setFinishing] = useState(false);
+  const under = useRef<HTMLDivElement>(null);
+  const set = (updates: Partial<typeof f>) => setF((x) => ({ ...x, ...updates }));
 
-  const update = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+  // Someone already set up (a new device after sign-in, or a stray link) goes to their day.
+  useEffect(() => { if (gate === 'ready' && !finishing) router.replace('/dashboard'); }, [gate, finishing, router]);
 
-  const goToStep = (nextStep: number) => {
-    setTransitioning(true);
-    setTimeout(() => {
-      setStep(nextStep);
-      setTransitioning(false);
-    }, 200);
-  };
+  const age = f.born ? calculateAge(f.born) : 0;
+  const weight = parseFloat(f.weight), height = parseFloat(f.height);
+  const rec = weight > 0 && height > 0 && f.gender && f.activity && age > 0
+    ? generateRecommendation({ weight_kg: weight, height_cm: height, body_fat_percentage: parseFloat(f.fat) || null, age, gender: f.gender, activity_level: f.activity })
+    : null;
+  const problem = [
+    null,
+    !f.gender ? 'Choose one to continue' : !f.born ? 'Add your date of birth' : age < 13 || age > 110 ? 'FuelUp is for people aged 13 and over' : null,
+    !(height >= 90 && height <= 260) ? 'Add your height in centimetres' : !(weight >= 25 && weight <= 400) ? 'Add your weight in kilograms' : null,
+    !f.activity ? 'Choose the closest match' : null,
+    null,
+  ][step];
 
-  const handleComplete = () => {
-    const age = form.date_of_birth ? calculateAge(form.date_of_birth) : 25;
-    const rec = generateRecommendation({
-      weight_kg: parseFloat(form.weight_kg) || 70,
-      height_cm: parseFloat(form.height_cm) || 170,
-      body_fat_percentage: form.body_fat_percentage ? parseFloat(form.body_fat_percentage) : null,
-      age, gender: form.gender || 'male',
-      activity_level: form.activity_level || 'moderately_active',
-    });
-
+  const go = (to: number) => { setBack(to < step); setStep(to); window.scrollTo(0, 0); };
+  const finish = (goal?: GoalType) => {
+    if (!rec || !f.gender || !f.activity) return;
+    setFinishing(true);
+    const now = new Date().toISOString();
     const profile: Profile = {
-      id: generateId(), full_name: form.full_name || user?.fullName || 'User',
-      // Prefer the signed-in Clerk email; empty string keeps validation honest
-      // (no fake placeholder) until cloud sync lands in Phase 2.
-      email: user?.primaryEmailAddress?.emailAddress ?? '',
-      date_of_birth: form.date_of_birth,
-      gender: form.gender || 'male', activity_level: form.activity_level || 'moderately_active',
-      goal: rec.goal, unit_system: 'metric',
-      daily_calorie_target: rec.daily_calories, protein_target_g: rec.protein_g,
-      carbs_target_g: rec.carbs_g, fat_target_g: rec.fat_g,
-      // Phase 7: fresh estimates start from the onboarding calculation.
-      // No target rate is forced here — the goal default applies until edited.
-      target_rate_kg_per_week: null,
-      target_source: 'initial',
-      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      id: generateId(), full_name: f.name.trim() || user?.fullName || '', email: user?.primaryEmailAddress?.emailAddress ?? '',
+      date_of_birth: f.born, gender: f.gender, activity_level: f.activity, goal: goal ?? rec.goal, unit_system: 'metric',
+      daily_calorie_target: rec.daily_calories, protein_target_g: rec.protein_g, carbs_target_g: rec.carbs_g, fat_target_g: rec.fat_g,
+      target_rate_kg_per_week: null, target_source: 'initial', created_at: now, updated_at: now,
     };
-
-    completeOnboarding(profile);
+    useProfileStore.getState().completeOnboarding(profile);
+    useMetricsStore.getState().addMetric({ user_id: '', date: toDateString(), weight_kg: weight, height_cm: height, bmi: calculateBMI(weight, height), body_fat_percentage: parseFloat(f.fat) || null, waist_cm: null, chest_cm: null, arms_cm: null, thighs_cm: null, notes: '' });
     router.replace('/dashboard');
   };
 
-  if (!mounted) return null;
+  if (step === 0) {
+    const hero = (
+      <div className="flex min-h-dvh flex-col px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:px-16">
+        <Wordmark />
+        <div className="mt-auto max-w-2xl">
+          <h1 className="title text-[clamp(44px,13vw,92px)] leading-[0.95]">Eat. Train. See it add up.</h1>
+          <p className="mt-5 max-w-[34ch] text-[18px] font-medium">Food and training in one log. It works without signal and without an account.</p>
+          <div className="mt-9 grid gap-2 sm:max-w-sm">
+            <span className="h-14" />
+            <span className="h-12" />
+          </div>
+        </div>
+      </div>
+    );
+    return (
+      <main className="relative min-h-dvh overflow-hidden bg-petrol">
+        <Tank level={0.56} color="--hi" submerged={under} />
+        <div className="relative text-on-petrol">{hero}</div>
+        <div ref={under} aria-hidden className="pointer-events-none absolute inset-0 text-on-hi" style={{ clipPath: 'inset(100% 0 0 0)' }}>{hero}</div>
+        <div className="absolute inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] grid gap-2 sm:max-w-sm lg:left-16">
+          <button type="button" onClick={() => go(1)} className="h-14 rounded-xl bg-[#0c2326] text-[17px] font-bold text-white transition-[scale] active:scale-[0.98]">Set up, about a minute</button>
+          <Link href="/sign-in" className="grid h-12 place-items-center font-bold text-[#0c2326] underline underline-offset-4">I have an account</Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <div className="onboarding-root">
-      <FloatingParticles />
-
-      {/* Desktop side panel */}
-      <div className="onboarding-side-panel">
-        <div className="side-panel-content">
-          <div className="side-logo-wrap">
-            <div className="side-logo-icon">
-              <Flame className="w-8 h-8 text-[#F0A500]" />
-            </div>
-            <span className="side-logo-text">FuelUp</span>
-          </div>
-          <h2 className="side-panel-heading">
-            Transform your
-            <span className="gradient-text-accent"> fitness journey</span>
-          </h2>
-          <p className="side-panel-desc">
-            The all-in-one platform for tracking nutrition, workouts, body metrics, and building habits that last.
-          </p>
-          <div className="side-panel-stats">
-            <div className="stat-pill">
-              <Zap className="w-4 h-4 text-[#F0A500]" />
-              <span>Smart Tracking</span>
-            </div>
-            <div className="stat-pill">
-              <BarChart3 className="w-4 h-4 text-[#F0A500]" />
-              <span>Deep Analytics</span>
-            </div>
-            <div className="stat-pill">
-              <Heart className="w-4 h-4 text-[#E45826]" />
-              <span>Health Focused</span>
-            </div>
-          </div>
-          {/* Step indicator on desktop */}
-          <div className="side-step-indicator">
-            {STEPS.map((label, i) => (
-              <div key={i} className={cn('side-step-item', i <= step && 'active', i === step && 'current')}>
-                <div className="side-step-dot">
-                  {i < step ? (
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <span className="text-xs font-bold">{i + 1}</span>
-                  )}
-                </div>
-                <span className="side-step-label">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => go(step - 1)} aria-label="Back" className="btn-icon -ml-3"><ArrowLeft size={22} /></button>
+        <div role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} className="h-2 flex-1 overflow-hidden rounded-full bg-sunk"><div className="h-full origin-left bg-petrol transition-transform duration-500 ease-(--glide)" style={{ transform: `scaleX(${step / STEPS})` }} /></div>
       </div>
-
-      {/* Main content area */}
-      <div className="onboarding-main">
-        {/* Mobile progress bar */}
-        <div className="mobile-progress">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Flame className="w-5 h-5 text-[#F0A500]" />
-              <span className="text-sm font-bold text-[#E6D5B8]">FuelUp</span>
-            </div>
-            <span className="text-xs text-[#6D6354] font-medium">
-              {step + 1} / {STEPS.length}
-            </span>
-          </div>
-          <div className="progress-track">
-            {STEPS.map((_, i) => (
-              <div key={i} className={cn('progress-segment', i <= step && 'filled')} />
-            ))}
-          </div>
-        </div>
-
-        {/* Scrollable content */}
-        <div className="onboarding-content-scroll">
-          <div className={cn('onboarding-step-content', transitioning && 'step-exit')}>
-
-            {/* ===== STEP 0: Welcome ===== */}
-            {step === 0 && (
-              <div className="step-welcome">
-                <div className="welcome-hero-icon">
-                  <div className="hero-icon-glow" />
-                  <Flame className="w-12 h-12 text-[#F0A500] relative z-10" />
-                </div>
-                <h1 className="welcome-title">
-                  Welcome to <span className="gradient-text-accent">FuelUp</span>
-                </h1>
-                <p className="welcome-subtitle">
-                  Your intelligent fitness companion. Track every rep, every meal, every milestone.
-                </p>
-
-                <div className="features-grid">
-                  <FeatureCard
-                    icon={Scale}
-                    title="Nutrition"
-                    desc="Log meals and track macros with precision"
-                  />
-                  <FeatureCard
-                    icon={Dumbbell}
-                    title="Workouts"
-                    desc="Record exercises and track personal records"
-                  />
-                  <FeatureCard
-                    icon={BarChart3}
-                    title="Analytics"
-                    desc="Visualize progress with detailed insights"
-                  />
-                  <FeatureCard
-                    icon={Target}
-                    title="Habits"
-                    desc="Build consistency with daily habit tracking"
-                  />
-                </div>
-
-                <div className="welcome-cta-hint">
-                  <ArrowDown className="w-4 h-4 text-[#6D6354] animate-bounce" />
-                  <span className="text-xs text-[#6D6354]">Let&apos;s set up your profile</span>
-                </div>
-              </div>
-            )}
-
-            {/* ===== STEP 1: Basic Info ===== */}
+      <AnimatePresence mode="wait" initial={false} custom={back}>
+        <motion.form key={step} className="flex flex-1 flex-col pt-7" onSubmit={(e) => { e.preventDefault(); if (!problem) { if (step < STEPS) go(step + 1); else finish(); } }}
+          initial={{ x: back ? -36 : 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: back ? 36 : -36, opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+          <div className="flex-1">
             {step === 1 && (
-              <div className="step-form">
-                <div className="step-header">
-                  <div className="step-icon-wrap">
-                    <User className="w-6 h-6 text-[#F0A500]" />
-                  </div>
-                  <h2 className="step-title">About You</h2>
-                  <p className="step-desc">Let&apos;s personalize your experience</p>
-                </div>
-                <div className="form-fields">
-                  <div className="field-group">
-                    <label className="field-label">Full Name</label>
-                    <input
-                      type="text"
-                      value={form.full_name}
-                      onChange={(e) => update('full_name', e.target.value)}
-                      placeholder="Enter your name"
-                      className="field-input"
-                      id="onboarding-name"
-                    />
-                  </div>
-                  <div className="field-group">
-                    <label className="field-label">Date of Birth</label>
-                    <input
-                      type="date"
-                      value={form.date_of_birth}
-                      onChange={(e) => update('date_of_birth', e.target.value)}
-                      className="field-input"
-                      id="onboarding-dob"
-                    />
-                  </div>
-                  <div className="field-group">
-                    <label className="field-label">Gender</label>
-                    <div className="gender-grid">
-                      {(['male', 'female', 'other'] as const).map((g) => (
-                        <button
-                          key={g}
-                          onClick={() => update('gender', g)}
-                          id={`onboarding-gender-${g}`}
-                          className={cn('gender-btn', form.gender === g && 'selected')}
-                        >
-                          <span className="capitalize">{g}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+              <div className="grid gap-6">
+                <h1 className="title text-[34px]">About you</h1>
+                <label className="grid gap-1 font-medium">First name, if you like<input className="field" autoComplete="given-name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+                <label className="grid gap-1 font-medium">Date of birth<input type="date" className="field" autoComplete="bday" max={toDateString()} value={f.born} onChange={(e) => set({ born: e.target.value })} /></label>
+                <fieldset><legend className="font-medium">Sex</legend><p className="mb-2 text-[14px] text-ink-2">Only used in the calorie formula.</p><div className="grid grid-cols-3 gap-2">{(['female', 'male', 'other'] as const).map((g) => <button key={g} type="button" aria-pressed={f.gender === g} className="chip justify-center capitalize" onClick={() => set({ gender: g })}>{g}</button>)}</div></fieldset>
               </div>
             )}
-
-            {/* ===== STEP 2: Body Metrics ===== */}
             {step === 2 && (
-              <div className="step-form">
-                <div className="step-header">
-                  <div className="step-icon-wrap">
-                    <Ruler className="w-6 h-6 text-[#F0A500]" />
-                  </div>
-                  <h2 className="step-title">Body Metrics</h2>
-                  <p className="step-desc">We&apos;ll use this to calculate your targets</p>
+              <div className="grid gap-6">
+                <h1 className="title text-[34px]">Your size</h1>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="grid gap-1 font-medium">Height, cm<input type="number" inputMode="numeric" className="field num h-16 text-[30px]" placeholder="170" value={f.height} onChange={(e) => set({ height: e.target.value })} /></label>
+                  <label className="grid gap-1 font-medium">Weight, kg<input type="number" inputMode="decimal" step="0.1" className="field num h-16 text-[30px]" placeholder="70" value={f.weight} onChange={(e) => set({ weight: e.target.value })} /></label>
                 </div>
-                <div className="form-fields">
-                  <div className="metrics-row">
-                    <div className="field-group">
-                      <label className="field-label">Weight (kg)</label>
-                      <input
-                        type="number"
-                        value={form.weight_kg}
-                        onChange={(e) => update('weight_kg', e.target.value)}
-                        placeholder="70"
-                        className="field-input"
-                        id="onboarding-weight"
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-label">Height (cm)</label>
-                      <input
-                        type="number"
-                        value={form.height_cm}
-                        onChange={(e) => update('height_cm', e.target.value)}
-                        placeholder="175"
-                        className="field-input"
-                        id="onboarding-height"
-                      />
-                    </div>
-                  </div>
-                  <div className="field-group">
-                    <label className="field-label">
-                      Body Fat %
-                      <span className="field-optional">optional</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={form.body_fat_percentage}
-                      onChange={(e) => update('body_fat_percentage', e.target.value)}
-                      placeholder="15"
-                      className="field-input"
-                      id="onboarding-bodyfat"
-                    />
-                  </div>
-                  <div className="field-group">
-                    <label className="field-label">Activity Level</label>
-                    <div className="activity-list">
-                      {(Object.entries(ACTIVITY_LABELS) as [ActivityLevel, string][]).map(([val, label]) => (
-                        <button
-                          key={val}
-                          onClick={() => update('activity_level', val)}
-                          id={`onboarding-activity-${val}`}
-                          className={cn('activity-btn', form.activity_level === val && 'selected')}
-                        >
-                          <div className="activity-radio">
-                            {form.activity_level === val && <div className="activity-radio-fill" />}
-                          </div>
-                          <span>{label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <label className="grid gap-1 font-medium">Body fat %, if you know it<input type="number" inputMode="decimal" step="0.1" min={3} max={70} className="field" value={f.fat} onChange={(e) => set({ fat: e.target.value })} /></label>
+              </div>
+            )}
+            {step === 3 && (
+              <div className="grid gap-5">
+                <h1 className="title text-[34px]">A normal week</h1>
+                <div className="ledger border-y border-line" role="radiogroup" aria-label="Activity">
+                  {ACTIVITY.map(([value, label, hint]) => (
+                    <button key={value} type="button" role="radio" aria-checked={f.activity === value} onClick={() => set({ activity: value })} className="ledger-row min-h-[68px]">
+                      <span className="flex-1"><span className="block text-[17px] font-semibold">{label}</span><span className="text-[15px] text-ink-2">{hint}</span></span>
+                      <span aria-hidden className={`grid h-7 w-7 place-items-center rounded-full border-2 ${f.activity === value ? 'border-ink' : 'border-line'}`}>{f.activity === value && <span className="stamp h-3.5 w-3.5 rounded-full bg-ink" />}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
-
-            {/* ===== STEP 3: Personalized Plan ===== */}
-            {step === 3 && (
-              <div className="step-form">
-                <div className="step-header">
-                  <div className="step-icon-wrap">
-                    <Target className="w-6 h-6 text-[#F0A500]" />
-                  </div>
-                  <h2 className="step-title">Your Personalized Plan</h2>
-                  <p className="step-desc">Based on your metrics, here&apos;s our recommendation</p>
-                </div>
-                {(() => {
-                  const rec = generateRecommendation({
-                    weight_kg: parseFloat(form.weight_kg) || 70,
-                    height_cm: parseFloat(form.height_cm) || 170,
-                    body_fat_percentage: form.body_fat_percentage ? parseFloat(form.body_fat_percentage) : null,
-                    age: form.date_of_birth ? calculateAge(form.date_of_birth) : 25,
-                    gender: form.gender || 'male',
-                    activity_level: form.activity_level || 'moderately_active',
-                  });
-                  const goalIcon = rec.goal === 'cut' ? Flame : rec.goal === 'bulk' ? TrendingUp : Scale;
-                  const GoalIcon = goalIcon;
-                  return (
-                    <div className="plan-results">
-                      {/* Goal recommendation card */}
-                      <div className="plan-card goal-card">
-                        <div className="plan-card-header">
-                          <div className="goal-icon-wrap">
-                            <GoalIcon className="w-6 h-6 text-[#F0A500]" />
-                          </div>
-                          <div>
-                            <h3 className="plan-card-title capitalize">Recommended: {rec.goal}</h3>
-                            <p className="plan-card-meta">TDEE: {rec.tdee} kcal/day</p>
-                          </div>
-                        </div>
-                        <p className="plan-card-reason">{rec.reason}</p>
-                      </div>
-
-                      {/* Macro targets */}
-                      <div className="plan-card">
-                        <h4 className="plan-section-title">Daily Targets</h4>
-                        <div className="macro-grid">
-                          <div className="macro-item macro-calories">
-                            <div className="macro-value">{rec.daily_calories}</div>
-                            <div className="macro-label">Calories</div>
-                            <div className="macro-bar">
-                              <div className="macro-bar-fill cal-fill" style={{ width: '100%' }} />
-                            </div>
-                          </div>
-                          <div className="macro-item macro-protein">
-                            <div className="macro-value">{rec.protein_g}g</div>
-                            <div className="macro-label">Protein</div>
-                            <div className="macro-bar">
-                              <div className="macro-bar-fill pro-fill" style={{ width: '85%' }} />
-                            </div>
-                          </div>
-                          <div className="macro-item macro-carbs">
-                            <div className="macro-value">{rec.carbs_g}g</div>
-                            <div className="macro-label">Carbs</div>
-                            <div className="macro-bar">
-                              <div className="macro-bar-fill carb-fill" style={{ width: '70%' }} />
-                            </div>
-                          </div>
-                          <div className="macro-item macro-fat">
-                            <div className="macro-value">{rec.fat_g}g</div>
-                            <div className="macro-label">Fat</div>
-                            <div className="macro-bar">
-                              <div className="macro-bar-fill fat-fill" style={{ width: '50%' }} />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
+            {step === 4 && rec && (
+              <div>
+                <h1 className="title text-[34px]">Your daily fuel</h1>
+                <p className="mt-7"><Counter value={rec.daily_calories} from={0} className="text-[104px]" label={`${rec.daily_calories} kilocalories a day`} /></p>
+                <p className="title text-[22px]">kcal a day</p>
+                <dl className="mt-7 grid grid-cols-3 gap-4 border-y border-line py-4">{([['Protein', rec.protein_g], ['Carbs', rec.carbs_g], ['Fat', rec.fat_g]] as const).map(([label, grams]) => <div key={label}><dt className="text-[15px] text-ink-2">{label}</dt><dd><Counter value={grams} from={0} className="text-[28px]" /> g</dd></div>)}</dl>
+                <p className="mt-5 max-w-[46ch]">{PLAN[rec.goal]}</p>
+                <p className="mt-3 max-w-[46ch] text-[15px] text-ink-2">This is an estimate, not medical advice. FuelUp corrects it from your own food and weight after about two weeks, and you can change it any time.</p>
               </div>
             )}
           </div>
-        </div>
-
-        {/* Navigation Buttons */}
-        <div className="onboarding-nav">
-          {step > 0 && (
-            <button
-              onClick={() => goToStep(step - 1)}
-              className="nav-back-btn"
-              id="onboarding-back"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
-          <button
-            onClick={() => step < 3 ? goToStep(step + 1) : handleComplete()}
-            className="nav-next-btn"
-            id="onboarding-next"
-          >
-            <span>{step === 3 ? 'Start Your Journey' : 'Continue'}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
+          {problem && <p className="mt-6 text-center text-[15px] text-ink-2" role="status">{problem}</p>}
+          <button type="submit" className="btn mt-3" disabled={!!problem || (step === STEPS && !rec)}>{step < STEPS ? 'Continue' : 'Start today'}</button>
+        </motion.form>
+      </AnimatePresence>
+    </main>
   );
 }
-

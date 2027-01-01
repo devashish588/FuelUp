@@ -39,7 +39,8 @@ export function SwRegister() {
           const worker = reg.installing;
           if (!worker) return;
           worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && reg.waiting) {
+            // With no controller this is the first install, not an update.
+            if (worker.state === 'installed' && reg.waiting && navigator.serviceWorker.controller) {
               usePwaStore.getState().setUpdateWaiting();
             }
           });

@@ -77,15 +77,15 @@ const BACK_ELLIPSES: Partial<Record<MuscleRegionId, { cx: number; cy: number; rx
 function BaseFigure({ view }: { view: MuscleView }) {
   return (
     <g aria-hidden="true">
-      <circle cx="100" cy="28" r="16" fill="#1c1c1c" stroke="#333" strokeWidth="1.5" />
+      <circle cx="100" cy="28" r="16" fill="color-mix(in srgb, currentColor 12%, transparent)" stroke="color-mix(in srgb, currentColor 35%, transparent)" strokeWidth="1.5" />
       <path
         d="M70 60 Q100 52 130 60 L136 200 Q100 214 64 200 Z M58 70 Q50 140 54 210 L70 210 Q68 140 72 72 Z M142 70 Q150 140 146 210 L130 210 Q132 140 128 72 Z M72 232 Q70 300 76 372 L94 372 Q97 300 96 232 Z M128 232 Q130 300 124 372 L106 372 Q103 300 104 232 Z"
-        fill="#1c1c1c"
-        stroke="#333"
+        fill="color-mix(in srgb, currentColor 12%, transparent)"
+        stroke="color-mix(in srgb, currentColor 35%, transparent)"
         strokeWidth="1.5"
       />
       {view === 'back' && (
-        <path d="M96 60 L104 60 L103 200 L97 200 Z" fill="#242424" />
+        <path d="M96 60 L104 60 L103 200 L97 200 Z" fill="color-mix(in srgb, currentColor 18%, transparent)" />
       )}
     </g>
   );
@@ -103,8 +103,8 @@ function RegionShape({ id, selected, onSelect }: RegionShapeProps) {
   const path = (front ? FRONT_PATHS : BACK_PATHS)[id];
   const ellipses = (front ? FRONT_ELLIPSES : BACK_ELLIPSES)[id] ?? [];
   const activate = useCallback(() => onSelect(id), [onSelect, id]);
-  const fill = selected ? '#f59e0b' : '#2e2e2e';
-  const stroke = selected ? '#fbbf24' : '#454545';
+  const fill = selected ? 'var(--hi)' : 'color-mix(in srgb, currentColor 30%, transparent)';
+  const stroke = selected ? 'var(--hi)' : 'color-mix(in srgb, currentColor 45%, transparent)';
   return (
     <g
       role="button"
@@ -112,7 +112,7 @@ function RegionShape({ id, selected, onSelect }: RegionShapeProps) {
       data-region={id}
       aria-label={`${region.label} muscle`}
       aria-pressed={selected}
-      className="cursor-pointer outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
+      className="cursor-pointer outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       onClick={activate}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

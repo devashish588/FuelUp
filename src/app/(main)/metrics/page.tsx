@@ -1,192 +1,175 @@
 'use client';
-import { useState } from 'react';
-import { Plus, X, TrendingDown, TrendingUp, Scale, Activity } from 'lucide-react';
-import { LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Card, SectionLabel, StatNumber, EmptyState } from '@/components/ui/card';
+import { useMemo, useState } from 'react';
+import { Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { differenceInCalendarDays, parseISO, subDays } from 'date-fns';
+import { BodyView } from '@/components/body/body-view';
+import { WeightChart } from '@/components/charts/weight-chart';
 import { PageHeader } from '@/components/layout/header';
+import { Counter } from '@/components/motion/counter';
+import { ExercisePicker } from '@/components/train/exercise-picker';
+import { EmptyState, Section } from '@/components/ui/card';
+import { toast } from '@/components/ui/toast';
+import { useEnergyStore } from '@/stores/energy-store';
+import { useExerciseStore } from '@/stores/exercise-store';
+import { useLogger } from '@/stores/logger-store';
 import { useMetricsStore } from '@/stores/metrics-store';
 import { useProfileStore } from '@/stores/profile-store';
-import { useEnergyStore } from '@/stores/energy-store';
-import { EnergyEstimateCard } from '@/components/nutrition/energy-estimate-card';
-import { projectTargetTrend } from '@/lib/calculations/analytics';
-import { generateRecommendation } from '@/lib/services/recommendation-engine';
-import { toDateString, calculateBMI, getBMICategory, formatDate, calculateAge, formatDateShort } from '@/lib/utils';
-import { LOCAL_OWNER_ID } from '@/config/app';
+import { bestsFrom, FULL_WEEK_SETS, muscleLoad } from '@/lib/exercise/records';
+import { MUSCLE_REGION_IDS, MUSCLE_REGIONS, type MuscleRegionId } from '@/lib/exercise/muscles';
+import { formatDate, toDateString } from '@/lib/utils';
 
-export default function MetricsPage() {
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ weight: '', height: '', body_fat: '', waist: '' });
-  const profile = useProfileStore(s => s.profile);
-  const { metrics, addMetric, getLatestMetric } = useMetricsStore();
-  const latest = getLatestMetric();
-  const sorted = [...metrics].sort((a, b) => a.date.localeCompare(b.date));
-  const wData = sorted.map(m => ({ date: m.date, weight: m.weight_kg }));
-  // Phase 7: smoothed trend overlay + goal-direction projection on the
-  // existing chart (actual series untouched). Projection is an illustration
-  // at the target rate, not a prediction.
-  const energy = useEnergyStore(s => s.state);
-  const trendMap = new Map((energy?.trend.points ?? []).map(p => [p.date, p.weight_kg]));
-  const projection = energy?.mode === 'adaptive' && energy.trend.trendEnd
-    ? projectTargetTrend(energy.trend.trendEnd, energy.goal, energy.rateKgPerWeek)
-    : [];
-  const projMap = new Map(projection.map(p => [p.date, p.weight_kg]));
-  const weightMap = new Map(wData.map(d => [d.date, d.weight]));
-  const chartDates = [...new Set([...weightMap.keys(), ...trendMap.keys(), ...projMap.keys()])].sort();
-  const wChart = chartDates.map(date => ({
-    date,
-    weight: weightMap.get(date) ?? null,
-    trend: trendMap.get(date) ?? null,
-    projection: projMap.get(date) ?? null,
-  }));
-  const showTrend = trendMap.size > 0;
-  const bfData = sorted.filter(m => m.body_fat_percentage).map(m => ({ date: m.date, bf: m.body_fat_percentage }));
-  const cw = latest?.weight_kg || 70;
-  const ch = latest?.height_cm || 170;
-  const bmi = calculateBMI(cw, ch);
-  const bmiCat = getBMICategory(bmi);
-  const rec = profile ? generateRecommendation({ weight_kg: cw, height_cm: ch, body_fat_percentage: latest?.body_fat_percentage || null,
-    age: profile.date_of_birth ? calculateAge(profile.date_of_birth) : 25, gender: profile.gender, activity_level: profile.activity_level }) : null;
+const RANGES = [['30', '1 month'], ['90', '3 months'], ['365', '1 year'], ['0', 'All']] as const;
 
-  const submit = () => {
-    const w = parseFloat(form.weight); if (!w) return;
-    const h = parseFloat(form.height) || ch;
-    addMetric({ user_id: LOCAL_OWNER_ID, date: toDateString(), weight_kg: w, height_cm: h, bmi: calculateBMI(w, h),
-      body_fat_percentage: form.body_fat ? parseFloat(form.body_fat) : null, waist_cm: form.waist ? parseFloat(form.waist) : null,
-      chest_cm: null, arms_cm: null, thighs_cm: null, notes: '' });
-    setForm({ weight: '', height: '', body_fat: '', waist: '' }); setShowForm(false);
-  };
-
-  const stats = [
-    { label: 'Weight', value: latest ? `${cw}` : '—', unit: 'kg', color: '#f59e0b' },
-    { label: 'BMI', value: latest ? `${bmi}` : '—', unit: bmiCat.label, color: '#ea580c' },
-    { label: 'Body Fat', value: latest?.body_fat_percentage ? `${latest.body_fat_percentage}` : '—', unit: '%', color: '#888' },
-    { label: 'Waist', value: latest?.waist_cm ? `${latest.waist_cm}` : '—', unit: 'cm', color: '#AAA' },
-  ];
-
+export default function ProgressPage() {
   return (
-    <div>
-      <PageHeader title="Body Metrics" rightAction={<button onClick={() => setShowForm(true)} className="gradient-btn px-4 py-2 text-[12px] flex items-center gap-1.5"><Plus className="w-3.5 h-3.5" /> Log</button>} />
-      <div className="p-6 space-y-6 max-w-5xl mx-auto">
-        {/* Stat cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map(s => (
-            <Card key={s.label}>
-              <span className="text-[11px] font-bold text-[#555] uppercase tracking-wider">{s.label}</span>
-              <div className="mt-2"><StatNumber value={s.value} unit={s.unit} size="lg" color={s.color} /></div>
-            </Card>
-          ))}
-        </div>
-
-        {/* Recommendation */}
-        {rec && (
-          <Card className="!p-5">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(240,165,0,0.1)] flex items-center justify-center shrink-0">
-                {rec.goal === 'cut' ? <TrendingDown className="w-5 h-5 text-[#f59e0b]" /> : rec.goal === 'bulk' ? <TrendingUp className="w-5 h-5 text-[#ea580c]" /> : <Activity className="w-5 h-5 text-[#888]" />}
-              </div>
-              <div>
-                <h3 className="text-[14px] font-bold text-white capitalize mb-1">Recommended: {rec.goal}</h3>
-                <p className="text-[12px] text-[#777] leading-relaxed mb-3">{rec.reason}</p>
-                <div className="flex flex-wrap gap-2">
-                  {[{ l: 'Cal', v: `${rec.daily_calories}`, c: '#f59e0b' }, { l: 'P', v: `${rec.protein_g}g`, c: '#f59e0b' }, { l: 'C', v: `${rec.carbs_g}g`, c: '#ea580c' }, { l: 'F', v: `${rec.fat_g}g`, c: '#888' }].map(p => (
-                    <span key={p.l} className="bg-[#1a1a1a] px-3 py-1 rounded-lg text-[11px] font-bold" style={{ color: p.c }}>{p.l}: {p.v}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {/* Energy estimate (Phase 7, additive) */}
-        <EnergyEstimateCard />
-
-        {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card className="!p-5">
-            <SectionLabel>Weight Progress</SectionLabel>
-            {showTrend && (
-              <div className="flex items-center gap-4 mt-1 text-[10px] text-[#555]">
-                <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#f59e0b] rounded" /> Actual</span>
-                <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#38bdf8] rounded" /> Trend</span>
-                {projMap.size > 0 && (
-                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#a78bfa] rounded" /> Target pace</span>
-                )}
-              </div>
-            )}
-            {wData.length > 0 ? (
-              <div className="h-52 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={wChart} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#161616" vertical={false} />
-                    <XAxis dataKey="date" tickFormatter={d => formatDateShort(d)} tick={{ fontSize: 10, fill: '#555' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fontSize: 10, fill: '#555' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ background: '#111111', border: '1px solid #1a1a1a', borderRadius: '12px', fontSize: '12px', color: '#EEE' }} formatter={(v, name) => [`${v} kg`, name === 'trend' ? 'Trend' : name === 'projection' ? 'Target pace' : 'Weight']} labelFormatter={d => formatDate(d as string)} />
-                    <Line type="monotone" dataKey="weight" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3, fill: '#f59e0b', stroke: '#111111', strokeWidth: 2 }} activeDot={{ r: 5 }} connectNulls />
-                    {showTrend && (
-                      <Line type="monotone" dataKey="trend" stroke="#38bdf8" strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={false} connectNulls />
-                    )}
-                    {projMap.size > 0 && (
-                      <Line type="monotone" dataKey="projection" stroke="#a78bfa" strokeWidth={2} strokeDasharray="2 3" dot={false} activeDot={false} connectNulls />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <EmptyState icon={Scale} message="No weight data yet" action="Log weight" onAction={() => setShowForm(true)} />}
-          </Card>
-          <Card className="!p-5">
-            <SectionLabel>Body Fat Trend</SectionLabel>
-            {bfData.length > 0 ? (
-              <div className="h-52 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={bfData} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#161616" vertical={false} />
-                    <XAxis dataKey="date" tickFormatter={d => formatDateShort(d)} tick={{ fontSize: 10, fill: '#555' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: '#555' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ background: '#111111', border: '1px solid #1a1a1a', borderRadius: '12px', fontSize: '12px', color: '#EEE' }} />
-                    <Area type="monotone" dataKey="bf" stroke="#ea580c" fill="#ea580c" fillOpacity={0.06} strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <EmptyState icon={Scale} message="Log body fat to track" action="Log metrics" onAction={() => setShowForm(true)} />}
-          </Card>
-        </div>
-
-        {/* History */}
-        {sorted.length > 0 && (
-          <div>
-            <SectionLabel>History</SectionLabel>
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {[...sorted].reverse().slice(0, 12).map(m => (
-                <Card key={m.id} className="!flex !flex-row !items-center !justify-between">
-                  <div><div className="text-[13px] font-medium text-[#EEE]">{formatDate(m.date)}</div><div className="text-[11px] text-[#555]">BMI: {m.bmi || '—'}</div></div>
-                  <StatNumber value={m.weight_kg} unit="kg" size="md" color="#f59e0b" />
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
+    <>
+      <PageHeader title="Progress" />
+      <MuscleMap />
+      <div className="mt-9 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-x-12">
+        <Weight />
+        <TargetCheck />
+        <Records />
+        <Measurements />
       </div>
+    </>
+  );
+}
 
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-sm fade-in" onClick={() => setShowForm(false)}>
-          <div className="w-full max-w-md bg-[#111111] border border-[#1a1a1a] rounded-t-2xl lg:rounded-2xl shadow-2xl slide-up p-6 max-lg:pb-safe" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[16px] font-bold text-white">Log Metrics</h3>
-              <button onClick={() => setShowForm(false)} className="w-8 h-8 rounded-full bg-[#1a1a1a] flex items-center justify-center"><X className="w-4 h-4 text-[#777]" /></button>
-            </div>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-[12px] text-[#AAA] font-semibold block mb-1">Weight (kg)*</label><input type="number" inputMode="decimal" min={0} value={form.weight} onChange={e => setForm(f => ({ ...f, weight: e.target.value }))} placeholder="70" className="dark-input" autoFocus /></div>
-                <div><label className="text-[12px] text-[#AAA] font-semibold block mb-1">Height (cm)</label><input type="number" inputMode="decimal" min={0} value={form.height} onChange={e => setForm(f => ({ ...f, height: e.target.value }))} placeholder={String(ch)} className="dark-input" /></div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-[12px] text-[#AAA] font-semibold block mb-1">Body Fat %</label><input type="number" inputMode="decimal" min={0} value={form.body_fat} onChange={e => setForm(f => ({ ...f, body_fat: e.target.value }))} placeholder="15" className="dark-input" /></div>
-                <div><label className="text-[12px] text-[#AAA] font-semibold block mb-1">Waist (cm)</label><input type="number" inputMode="decimal" min={0} value={form.waist} onChange={e => setForm(f => ({ ...f, waist: e.target.value }))} placeholder="80" className="dark-input" /></div>
-              </div>
-              <button onClick={submit} className="w-full gradient-btn py-3 mt-1">Save Entry</button>
-            </div>
-          </div>
+function ago(date: string | null): string {
+  if (!date) return 'Not trained yet';
+  const days = differenceInCalendarDays(new Date(), parseISO(date));
+  return days <= 0 ? 'Trained today' : days === 1 ? 'Trained yesterday' : `Last trained ${days} days ago`;
+}
+
+function MuscleMap() {
+  const { workouts, exercises } = useExerciseStore();
+  const [selected, setSelected] = useState<MuscleRegionId | null>(null);
+  const [picking, setPicking] = useState(false);
+  const loads = useMemo(() => muscleLoad(workouts, exercises, toDateString(subDays(new Date(), 6))), [workouts, exercises]);
+  const shown = useMemo(() => Object.fromEntries(Object.entries(loads).map(([id, l]) => [id, l.sets / FULL_WEEK_SETS])), [loads]);
+  const ranked = [...MUSCLE_REGION_IDS].sort((a, b) => (loads[b]?.sets ?? 0) - (loads[a]?.sets ?? 0));
+  const trained = ranked.filter((id) => (loads[id]?.sets ?? 0) > 0);
+  const sets = (id: MuscleRegionId) => Math.round((loads[id]?.sets ?? 0) * 2) / 2;
+  return (
+    <section aria-label="Muscles trained this week" className="-mx-5 lg:mx-0 lg:grid lg:grid-cols-[1fr_340px] lg:gap-10">
+      <div className="relative">
+        <BodyView load={shown} selected={selected} onSelect={setSelected} className="h-[min(74dvh,640px)] lg:rounded-[22px]" label="Your body, with the muscles you trained in the last 7 days lit up. Use the list of muscles to explore it." />
+        <div className="pointer-events-none absolute inset-x-5 top-4 flex items-start justify-between text-on-petrol">
+          <p className="max-w-[16ch] text-[15px] text-on-petrol-2">{trained.length > 0 ? 'Last 7 days. Brighter means more sets.' : 'Train, and the muscles you use light up here.'}</p>
         </div>
+        <AnimatePresence>
+          {selected && (
+            <motion.div key="info" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-2xl bg-face p-4 text-on-petrol lg:inset-x-auto lg:right-4 lg:w-96">
+              <div className="min-w-0 flex-1" aria-live="polite">
+                <p className="heading text-[20px]">{MUSCLE_REGIONS[selected].label}</p>
+                <p className="text-[15px] text-on-petrol-2"><Counter value={sets(selected)} decimals={Number.isInteger(sets(selected)) ? 0 : 1} className="text-[18px] text-on-petrol" /> {sets(selected) === 1 ? 'set' : 'sets'} this week. {ago(loads[selected]?.lastDate ?? null)}.</p>
+              </div>
+              <button type="button" className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-hi" onClick={() => setPicking(true)}>Exercises</button>
+              <button type="button" aria-label="Show whole body" className="btn-icon -mr-2 -ml-3 text-on-petrol" onClick={() => setSelected(null)}><X size={20} /></button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-5 pb-1 lg:mt-0 lg:flex-wrap lg:content-start lg:px-0" role="group" aria-label="Muscles">
+        {ranked.map((id) => <button key={id} type="button" aria-pressed={selected === id} onClick={() => setSelected(selected === id ? null : id)} className="chip gap-2 px-3.5">{MUSCLE_REGIONS[id].label}{sets(id) > 0 && <span className="num text-[16px] opacity-75">{sets(id)}</span>}</button>)}
+      </div>
+      <ExercisePicker key={selected} open={picking} onClose={() => setPicking(false)} region={selected} />
+    </section>
+  );
+}
+
+function Weight() {
+  const metrics = useMetricsStore((s) => s.metrics);
+  const openWeight = useLogger((s) => s.openWeight);
+  const [range, setRange] = useState('90');
+  const shown = range === '0' ? metrics : metrics.filter((m) => m.date >= toDateString(subDays(new Date(), Number(range))));
+  return (
+    <Section title="Weight" action={<button type="button" className="btn-quiet" onClick={openWeight}>Weigh in</button>}>
+      {metrics.length < 2 ? <EmptyState message={metrics.length === 1 ? `You weighed ${metrics[0].weight_kg} kg. One more weigh-in starts the trend.` : 'Two weigh-ins are enough to start a trend.'} /> : (
+        <>
+          <select aria-label="Period" value={range} onChange={(e) => setRange(e.target.value)} className="field mb-3 w-36">{RANGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          {shown.length > 1 ? <WeightChart metrics={shown} /> : <p className="py-4 text-ink-2">Fewer than two weigh-ins in this period.</p>}
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** The adaptive target, explained in the numbers it came from. */
+function TargetCheck() {
+  const energy = useEnergyStore((s) => s.state);
+  const apply = useEnergyStore((s) => s.applyAdaptiveTarget);
+  const profile = useProfileStore((s) => s.profile);
+  if (!profile) return null;
+  const manual = profile.target_source === 'manual';
+  const ready = energy?.updateDue && energy.steppedTarget !== null;
+  const learning = !energy || energy.mode === 'initial';
+  return (
+    <div id="target" className="scroll-mt-6">
+      <Section title="Daily target">
+        <p><Counter value={profile.daily_calorie_target} className="text-[52px]" /> <span className="text-ink-2">kcal a day</span></p>
+        {manual ? <p className="mt-2 max-w-[52ch] text-ink-2">You set this yourself, so FuelUp leaves it alone.</p> : learning ? (
+          <p className="mt-2 max-w-[52ch] text-ink-2">A starting estimate from your height, weight and activity. Once you have about two weeks of food and weigh-ins, FuelUp works out what you actually burn{energy ? ` (${energy.validNutritionDays} days of food and ${energy.weightObservations} weigh-ins so far)` : ''}.</p>
+        ) : (
+          <>
+            <p className="mt-2 max-w-[52ch]">You ate about <b className="num text-[18px]">{Math.round(energy.averageIntakeKcal).toLocaleString()}</b> kcal a day{energy.maintenance && <>, and your weight shows you burn about <b className="num text-[18px]">{energy.maintenance.estimate.toLocaleString()}</b></>}.</p>
+            {energy.explanation.reasons.length > 0 && <ul className="mt-3 grid max-w-[56ch] gap-1.5 text-[15px] text-ink-2">{energy.explanation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+          </>
+        )}
+        {ready && <button type="button" className="btn mt-4 w-full lg:w-auto" onClick={() => { const r = apply(); toast(r.ok ? `New target: ${r.target.toLocaleString()} kcal` : r.reason); }}>Change to {energy.steppedTarget!.toLocaleString()} kcal</button>}
+      </Section>
+    </div>
+  );
+}
+
+function Records() {
+  const { workouts, exercises } = useExerciseStore();
+  const [all, setAll] = useState(false);
+  const bests = [...bestsFrom(workouts).values()].sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <Section title="Records">
+      {bests.length === 0 ? <EmptyState message="Your best set for each exercise is kept here. FuelUp finds them in your workouts, so there's nothing to enter." /> : (
+        <ul className="ledger border-y border-line">
+          {bests.slice(0, all ? undefined : 6).map((b) => (
+            <li key={b.exerciseId} className="ledger-row">
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{exercises.find((e) => e.id === b.exerciseId)?.name ?? 'Exercise'}</span><span className="text-[14px] text-ink-2">{formatDate(b.date)}{b.weight > 0 && b.reps > 1 && `, about ${b.oneRepMax} kg for one rep`}</span></span>
+              <span className="num text-[20px]">{b.weight > 0 ? `${b.weight} kg × ${b.reps}` : `${b.reps} reps`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!all && bests.length > 6 && <button type="button" className="btn-quiet mt-3" onClick={() => setAll(true)}>Show all {bests.length}</button>}
+    </Section>
+  );
+}
+
+const PARTS = [['waist_cm', 'Waist', 'cm'], ['chest_cm', 'Chest', 'cm'], ['arms_cm', 'Arms', 'cm'], ['thighs_cm', 'Thighs', 'cm'], ['body_fat_percentage', 'Body fat', '%']] as const;
+
+function Measurements() {
+  const { metrics, removeMetric, addMetric } = useMetricsStore();
+  const sorted = [...metrics].sort((a, b) => a.date.localeCompare(b.date));
+  const rows = PARTS.flatMap(([key, label, unit]) => {
+    const have = sorted.filter((m) => m[key]);
+    const now = have[have.length - 1]?.[key], first = have[0]?.[key];
+    return now && first ? [{ label, unit, now, change: Math.round((now - first) * 10) / 10 }] : [];
+  });
+  return (
+    <div className="grid content-start gap-9">
+      <Section title="Measurements">
+        {rows.length === 0 ? <p className="text-ink-2">Add waist, chest, arms or thighs when you weigh in.</p> : (
+          <ul className="ledger border-y border-line">{rows.map((r) => <li key={r.label} className="ledger-row"><span className="flex-1 font-semibold">{r.label}</span>{r.change !== 0 && <span className="num text-[16px] text-ink-2">{r.change > 0 ? '+' : '−'}{Math.abs(r.change)}</span>}<span className="num text-[20px]">{r.now} {r.unit}</span></li>)}</ul>
+        )}
+      </Section>
+      {metrics.length > 0 && (
+        <details className="border-y border-line">
+          <summary className="flex min-h-13 items-center font-semibold">All weigh-ins</summary>
+          <ul className="ledger pb-2">{sorted.reverse().map((m) => (
+            <li key={m.id} className="ledger-row min-h-12 py-0"><span className="flex-1">{formatDate(m.date)}</span><span className="num text-[18px]">{m.weight_kg} kg</span>
+              <button type="button" className="btn-icon -mr-2.5 text-ink-2" aria-label={`Delete weigh-in from ${formatDate(m.date)}`} onClick={() => { removeMetric(m.id); toast('Weigh-in deleted', { label: 'Undo', run: () => addMetric(m) }); }}><Trash2 size={18} /></button></li>
+          ))}</ul>
+        </details>
       )}
     </div>
   );

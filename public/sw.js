@@ -21,7 +21,7 @@
  * ============================================================ */
 
 // Single version source for Cache Storage (bump to invalidate shell caches).
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE = `fuelup-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `fuelup-pages-${CACHE_VERSION}`;
 const CURRENT_CACHES = [STATIC_CACHE, PAGES_CACHE];
@@ -29,6 +29,9 @@ const OFFLINE_URL = '/offline';
 const MAX_NAV_ENTRIES = 25;
 const NAV_TIMEOUT_MS = 5000;
 
+// Saved at install with the scripts they need, so every screen opens offline
+// even if it was never visited.
+const APP_PAGES = ['/', '/dashboard', '/calories', '/exercise', '/metrics', '/habits', '/settings', '/onboarding'];
 const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -41,8 +44,25 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         Promise.allSettled(PRECACHE.map((url) => cache.add(new Request(url, { credentials: 'same-origin' }))))
       )
+      .then(savePages)
   );
 });
+
+async function savePages() {
+  const pages = await caches.open(PAGES_CACHE);
+  const assets = await caches.open(STATIC_CACHE);
+  const needed = new Set();
+  await Promise.allSettled(
+    APP_PAGES.map(async (path) => {
+      const response = await fetch(path, { credentials: 'same-origin' });
+      if (!response.ok || response.redirected) return;
+      const html = await response.clone().text();
+      for (const match of html.matchAll(/\/_next\/static\/[^"'\\\s)]+/g)) needed.add(match[0]);
+      await pages.put(path, response);
+    })
+  );
+  await Promise.allSettled([...needed].map(async (url) => (await assets.match(url)) || assets.add(url)));
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -81,6 +101,8 @@ function isAuthRelated(url, request) {
 function isStaticAsset(url, request) {
   if (url.pathname.startsWith('/_next/static/')) return true;
   if (url.pathname.startsWith('/icons/')) return true;
+  // The 3D body and the barcode engine: kept after first use.
+  if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/vendor/')) return true;
   if (url.pathname === '/favicon.svg' || url.pathname === '/favicon.ico') return true;
   if (url.pathname === '/manifest.webmanifest') return true;
   if (request.destination === 'image' || request.destination === 'font') return true;

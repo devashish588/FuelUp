@@ -186,3 +186,37 @@ describe('getExerciseSessions selector (progressive overload)', () => {
     expect(sessions[0].loadedTop).toMatchObject({ weight_kg: 60, reps: 8, rpe: 7 });
   });
 });
+
+describe('training from a plan', () => {
+  const plan = [{ exercise_id: 'ex-0', sets: 2, reps: '8-12' }];
+  const active = () => useExerciseStore.getState().activeWorkout!;
+  const firstSet = () => active().exercises[0].sets[0];
+  const tick = (updates: object) => useExerciseStore.getState().updateSet(active().exercises[0].id, firstSet().id, { done: true, ...updates });
+
+  it('fills sets from the plan, then from what was lifted last time', () => {
+    useExerciseStore.getState().startWorkout('Push', plan);
+    expect(active().exercises[0].sets.map((s) => [s.weight_kg, s.reps])).toEqual([[null, 8], [null, 8]]);
+    tick({ weight_kg: 60, reps: 10 });
+    useExerciseStore.getState().finishWorkout();
+    useExerciseStore.getState().startWorkout('Push', plan);
+    expect(active().exercises[0].sets.map((s) => [s.weight_kg, s.reps])).toEqual([[60, 10], [60, 10]]);
+  });
+
+  it('saves only ticked sets, marks records, and never stores the tick', () => {
+    useExerciseStore.getState().startWorkout('Push', plan);
+    tick({ weight_kg: 60 });
+    useExerciseStore.getState().finishWorkout();
+    useExerciseStore.getState().startWorkout('Push', plan);
+    tick({ weight_kg: 65 });
+    const saved = useExerciseStore.getState().finishWorkout()!.exercises[0].sets;
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ weight_kg: 65, is_pr: true });
+    expect(saved[0]).not.toHaveProperty('done');
+  });
+
+  it('keeps the workout open when there is nothing to save', () => {
+    useExerciseStore.getState().startWorkout('Empty');
+    expect(useExerciseStore.getState().finishWorkout()).toBeNull();
+    expect(active()).not.toBeNull();
+  });
+});

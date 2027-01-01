@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FuelUp
 
-## Getting Started
+Food and training in one log. A mobile web app that works offline and without an account.
 
-First, run the development server:
+- **Food:** search, barcode, photo, recipes, and a portion control you hold to pour
+- **Training:** weekly plan and extra routines, sets pre-filled from last time, rest timer, plate loading, automatic records
+- **Progress:** a 3D body that lights up the muscles you trained, weight trend, and a calorie target that adapts to your own data
+- **Habits:** one-tap daily log with streaks and a 12-week history
+
+## Run it
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:5555. Only the two Clerk keys are required. Everything is
+stored on the device first; add `DATABASE_URL` to sync accounts between devices, and
+`AI_API_KEY` for photo and text food logging.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+After setting `DATABASE_URL`, or pulling a change to `prisma/schema.prisma`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx prisma db push
+```
 
-## Learn More
+## Check it
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run lint && npx tsc --noEmit && npm test && npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things are
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Path | What |
+|---|---|
+| `src/app/(main)` | Screens: Today, Food, Train, Progress, Habits, Settings |
+| `src/components/motion` | The rolling counter and the liquid tank |
+| `src/components/body` | The 3D body |
+| `src/stores` → `src/lib/repositories` | State, saved to IndexedDB and queued for sync |
+| `src/lib/sync` | Push, pull and conflict rules |
+| `docs/DESIGN.md` | Design rules: colour, type, motion |
+| `scripts/body` | How the body model was built |
 
-## Deploy on Vercel
+`frontend/`, `api/`, `web/`, `mcp/` and `website/` are a copy of
+[openGym](https://github.com/DuarteSantos8/openGym) (AGPL-3.0). FuelUp doesn't use them.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Credits
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3D body from BodyParts3D, © The Database Center for Life Science, licensed under
+[CC Attribution 4.0 International](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html),
+via [`@dagno/anatomy-model`](https://www.npmjs.com/package/@dagno/anatomy-model). Changes: muscles
+selected, simplified and grouped; head, lats and groin reshaped. Packaged food data from
+[Open Food Facts](https://world.openfoodfacts.org) (ODbL).

@@ -1,7 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Activity } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { APP_VERSION } from '@/config/app';
 import { LOCAL_DB_VERSION } from '@/lib/db/local-schema';
 import { collectLiveDiagnostics, type DeviceDiagnostics } from '@/lib/pwa/diagnostics';
@@ -83,19 +81,16 @@ export function DiagnosticsCard() {
   ];
 
   return (
-    <Card>
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-9 h-9 rounded-lg bg-[rgba(240,165,0,0.1)] flex items-center justify-center"><Activity className="w-4 h-4 text-[#f59e0b]" /></div>
-        <div><span className="text-[14px] font-medium text-white block">Diagnostics</span><span className="text-[11px] text-[#555]">Device capabilities for QA</span></div>
-      </div>
-      <dl className="divide-y divide-[#1a1a1a]">
+    <details className="border-y border-line">
+      <summary className="flex min-h-13 items-center font-semibold">App details</summary>
+      <dl className="divide-y divide-line">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between py-2">
-            <dt className="text-[12px] text-[#777]">{label}</dt>
-            <dd className="text-[12px] text-[#EEE] font-medium text-right max-w-[60%] truncate">{value}</dd>
+            <dt className="text-[15px] text-ink-2">{label}</dt>
+            <dd className="text-[15px] text-ink font-medium text-right max-w-[60%] truncate">{value}</dd>
           </div>
         ))}
       </dl>
-    </Card>
+    </details>
   );
 }

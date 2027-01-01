@@ -1,3 +1,5 @@
+# Run: extract @dagno/anatomy-model next to this folder (see load.py), then `python build.py 100000 && python export.py body.bin.gz`.
+# Needs numpy, scipy, trimesh, embreex, fast-simplification, networkx.
 import sys,time; from load import *; from out import save
 import scipy.sparse as sp, scipy.sparse.linalg as sl
 from scipy.spatial import cKDTree
