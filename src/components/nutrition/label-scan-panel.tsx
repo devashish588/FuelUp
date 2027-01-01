@@ -64,31 +64,31 @@ export function LabelScanPanel() {
   if (phase === 'preview' && image && previewUrl) {
     return (
       <div className="space-y-3" aria-live="polite">
-        <h3 className="text-[14px] font-bold text-white">Check the label photo</h3>
+        <h3 className="text-[14px] font-bold text-ink">Check the label photo</h3>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={previewUrl} alt="Captured nutrition label preview" className="w-full max-h-64 object-cover rounded-xl border border-[#222]" />
+        <img src={previewUrl} alt="Captured nutrition label preview" className="w-full max-h-64 object-cover rounded-xl border border-line" />
         {offline ? (
-          <p role="status" className="text-[12px] text-[#f59e0b]">
+          <p role="status" className="text-[15px] text-ink">
             You&apos;re offline. Save this image? Not available in this version — enter values manually.
           </p>
         ) : (
-          <button onClick={analyze} disabled={analyzing} className="w-full gradient-btn py-3 min-h-[48px] flex items-center justify-center gap-2">
+          <button onClick={analyze} disabled={analyzing} className="w-full btn py-3 min-h-[48px] flex items-center justify-center gap-2">
             <ScanLine className="w-4 h-4" /> {analyzing ? 'Reading label…' : 'Analyze Label'}
           </button>
         )}
         <button
           onClick={reset}
           disabled={analyzing}
-          className="w-full py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] text-[13px] font-bold"
+          className="w-full py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold"
         >
           Retake
         </button>
         <div aria-live="polite">
           {error && (
-            <div role="alert" className="rounded-xl bg-[#1a1208] border border-[#3a2a10] p-3">
-              <p className="text-[12px] text-[#f59e0b]">{error.message}</p>
+            <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
+              <p className="text-[15px] text-ink">{error.message}</p>
               {!offline && (
-                <button onClick={analyze} className="mt-2 text-[12px] font-bold text-white underline">
+                <button onClick={analyze} className="mt-2 text-[15px] font-bold text-ink underline">
                   Try again
                 </button>
               )}
@@ -102,7 +102,7 @@ export function LabelScanPanel() {
   if (phase === 'analyzing') {
     return (
       <div className="space-y-3" aria-live="polite">
-        <p role="status" className="text-[13px] text-[#AAA]">
+        <p role="status" className="text-[15px] text-ink-2">
           Reading label…
         </p>
       </div>

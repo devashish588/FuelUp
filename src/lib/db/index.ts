@@ -7,9 +7,14 @@ const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefi
 
 function createPrismaClient() {
   if (!hasDatabaseConfigured()) {
-    // Local-storage-only mode: lets the app build/run without a real DB.
-    // API routes return 401/500 user-safe errors instead of connecting.
-    return new PrismaClient();
+    // No database: the app still builds and runs on local data. Prisma 7 can't
+    // be constructed without an adapter, so fail on first use, not on import.
+    return new Proxy({} as PrismaClient, {
+      get(_target, key) {
+        if (typeof key === 'symbol' || key === 'then') return undefined;
+        throw new Error('DATABASE_NOT_CONFIGURED');
+      },
+    });
   }
 
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });

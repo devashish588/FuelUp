@@ -1,4 +1,5 @@
 'use client';
+import { Sheet } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { useCalorieStore } from '@/stores/calorie-store';
@@ -94,23 +95,17 @@ export function RecipeBuilderModal({ recipeId, onClose }: { recipeId: string | n
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-sm fade-in" onClick={onClose}>
-      <div className="w-full max-w-lg bg-[#111111] border border-[#1a1a1a] rounded-t-2xl lg:rounded-2xl shadow-2xl slide-up max-h-[85vh] flex flex-col max-lg:pb-safe" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-4 border-b border-[#1a1a1a]">
-          <h3 className="text-[16px] font-bold text-white">{existing ? 'Edit recipe' : 'New recipe'}</h3>
-          <button onClick={onClose} aria-label="Close recipe builder" className="w-8 h-8 rounded-full bg-[#1a1a1a] flex items-center justify-center hover:bg-[#222222]"><X className="w-4 h-4 text-[#777]" /></button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+    <Sheet open onClose={onClose} tall title={existing ? 'Edit recipe' : 'New recipe'} footer={<button type="button" onClick={save} className="btn w-full">Save recipe</button>}>
+        <div className="space-y-4">
           <div>
-            <label htmlFor="recipe-name" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">Name</label>
-            <input id="recipe-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Chicken Curry" autoFocus className="dark-input mt-1" />
+            <label htmlFor="recipe-name" className="text-[14px] font-bold text-ink-2">Name</label>
+            <input id="recipe-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Chicken Curry" autoFocus className="field mt-1" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="recipe-category" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">Category</label>
-              <select id="recipe-category" value={category} onChange={e => setCategory(e.target.value)} className="dark-input mt-1" aria-label="Recipe category">
+              <label htmlFor="recipe-category" className="text-[14px] font-bold text-ink-2">Category</label>
+              <select id="recipe-category" value={category} onChange={e => setCategory(e.target.value)} className="field mt-1" aria-label="Recipe category">
                 <option value="">None…</option>
                 <option value="curry">Curry</option>
                 <option value="dal">Dal / legumes</option>
@@ -122,27 +117,27 @@ export function RecipeBuilderModal({ recipeId, onClose }: { recipeId: string | n
               </select>
             </div>
             <div>
-              <label htmlFor="recipe-prep" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">Preparation</label>
-              <input id="recipe-prep" value={preparation} onChange={e => setPreparation(e.target.value)} placeholder="e.g. curry" className="dark-input mt-1" />
+              <label htmlFor="recipe-prep" className="text-[14px] font-bold text-ink-2">Preparation</label>
+              <input id="recipe-prep" value={preparation} onChange={e => setPreparation(e.target.value)} placeholder="e.g. curry" className="field mt-1" />
             </div>
           </div>
 
           <div>
-            <div className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1">Ingredients</div>
+            <div className="text-[14px] font-bold text-ink-2 mb-1">Ingredients</div>
             {rows.length === 0 && (
-              <p className="text-[12px] text-[#555] py-2">No ingredients yet — search below to add.</p>
+              <p className="text-[15px] text-ink-2 py-2">No ingredients yet — search below to add.</p>
             )}
             {rows.map((row) => {
               const food = byId.get(row.food_id);
               const units = food ? availableUnitsFor(food) : (['g', 'kg', 'ml', 'L', 'count', 'serving'] as QuantityUnit[]);
               return (
-                <div key={row.key} className="rounded-xl bg-[#161616] border border-[#222] p-2.5 mb-2">
+                <div key={row.key} className="rounded-xl bg-sunk border border-line p-2.5 mb-2">
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-medium text-[#EEE] truncate">{food?.name ?? row.food_id}</div>
-                      {!food && <div className="text-[11px] text-[#ea580c]">Original food unavailable — pick a replacement or remove.</div>}
+                      <div className="text-[15px] font-medium text-ink truncate">{food?.name ?? row.food_id}</div>
+                      {!food && <div className="text-[14px] text-flare">Original food unavailable — pick a replacement or remove.</div>}
                     </div>
-                    <button onClick={() => removeRow(row.key)} aria-label={`Remove ${food?.name ?? 'ingredient'}`} className="w-9 h-9 flex items-center justify-center shrink-0 text-[#777] hover:text-white">
+                    <button onClick={() => removeRow(row.key)} aria-label={`Remove ${food?.name ?? 'ingredient'}`} className="w-9 h-9 flex items-center justify-center shrink-0 text-ink-2 hover:text-ink">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
@@ -154,13 +149,13 @@ export function RecipeBuilderModal({ recipeId, onClose }: { recipeId: string | n
                       onChange={e => updateRow(row.key, { quantity: e.target.value })}
                       aria-label={`Quantity for ${food?.name ?? 'ingredient'}`}
                       placeholder="Qty"
-                      className="dark-input flex-1"
+                      className="field flex-1"
                     />
                     <select
                       value={units.includes(row.quantity_unit) ? row.quantity_unit : units[0]}
                       onChange={e => updateRow(row.key, { quantity_unit: e.target.value as QuantityUnit })}
                       aria-label={`Unit for ${food?.name ?? 'ingredient'}`}
-                      className="dark-input w-[100px] shrink-0"
+                      className="field w-[100px] shrink-0"
                     >
                       {units.map(u => <option key={u} value={u}>{u}</option>)}
                     </select>
@@ -169,64 +164,57 @@ export function RecipeBuilderModal({ recipeId, onClose }: { recipeId: string | n
               );
             })}
             <div className="relative mt-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#444]" />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search foods to add…" aria-label="Search foods to add" className="dark-input pl-10" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-2" />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search foods to add…" aria-label="Search foods to add" className="field pl-10" />
             </div>
             {results.slice(0, 6).map(fd => (
-              <button key={fd.id} onClick={() => addIngredient(fd)} className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-[#1a1a1a] text-left">
-                <span className="text-[13px] text-[#EEE] truncate">{fd.name}</span>
-                <Plus className="w-4 h-4 text-[#f59e0b] shrink-0" />
+              <button key={fd.id} onClick={() => addIngredient(fd)} className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-sunk text-left">
+                <span className="text-[15px] text-ink truncate">{fd.name}</span>
+                <Plus className="w-4 h-4 text-ink shrink-0" />
               </button>
             ))}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="recipe-yield" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">Cooked yield *</label>
+              <label htmlFor="recipe-yield" className="text-[14px] font-bold text-ink-2">Cooked yield *</label>
               <div className="flex gap-2 mt-1">
-                <input id="recipe-yield" type="number" inputMode="decimal" value={yieldQty} onChange={e => setYieldQty(e.target.value)} placeholder="760" className="dark-input flex-1" />
-                <select value={yieldUnit} onChange={e => setYieldUnit(e.target.value as RecipeYieldUnit)} aria-label="Yield unit" className="dark-input w-[80px] shrink-0">
+                <input id="recipe-yield" type="number" inputMode="decimal" value={yieldQty} onChange={e => setYieldQty(e.target.value)} placeholder="760" className="field flex-1" />
+                <select value={yieldUnit} onChange={e => setYieldUnit(e.target.value as RecipeYieldUnit)} aria-label="Yield unit" className="field w-[80px] shrink-0">
                   <option value="g">g</option>
                   <option value="ml">ml</option>
                 </select>
               </div>
             </div>
             <div>
-              <label htmlFor="recipe-serving" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">Serving (optional)</label>
-              <input id="recipe-serving" type="number" inputMode="decimal" value={servingQty} onChange={e => setServingQty(e.target.value)} placeholder="190" className="dark-input mt-1" />
+              <label htmlFor="recipe-serving" className="text-[14px] font-bold text-ink-2">Serving (optional)</label>
+              <input id="recipe-serving" type="number" inputMode="decimal" value={servingQty} onChange={e => setServingQty(e.target.value)} placeholder="190" className="field mt-1" />
             </div>
           </div>
-          <input value={servingDesc} onChange={e => setServingDesc(e.target.value)} placeholder="Serving hint, e.g. 1 bowl ≈ 190 g" aria-label="Serving description" className="dark-input" />
-          <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Notes (optional)" aria-label="Recipe notes" className="dark-input" />
+          <input value={servingDesc} onChange={e => setServingDesc(e.target.value)} placeholder="Serving hint, e.g. 1 bowl ≈ 190 g" aria-label="Serving description" className="field" />
+          <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Notes (optional)" aria-label="Recipe notes" className="field" />
 
-          <div className="rounded-xl bg-[#161616] border border-[#222] p-3">
-            <div className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1">Nutrition preview</div>
+          <div className="rounded-xl bg-sunk border border-line p-3">
+            <div className="text-[14px] font-bold text-ink-2 mb-1">Nutrition preview</div>
             {per100 ? (
-              <div className="text-[12px] text-[#AAA]">
-                Total ≈ <span className="font-bold text-white">{Math.round(preview.totals.calories)} kcal</span>
-                {' '}· per 100{yieldUnit} <span className="font-bold text-white">{per100.calories} kcal</span>
+              <div className="text-[15px] text-ink-2">
+                Total ≈ <span className="font-bold text-ink">{Math.round(preview.totals.calories)} kcal</span>
+                {' '}· per 100{yieldUnit} <span className="font-bold text-ink">{per100.calories} kcal</span>
                 {' '}· P {per100.protein_g}g · C {per100.carbs_g}g · F {per100.fat_g}g
-                {preview.totals.is_estimated ? <span className="text-[#f59e0b]"> · estimated</span> : ''}
+                {preview.totals.is_estimated ? <span className="text-ink"> · estimated</span> : ''}
               </div>
             ) : (
-              <p className="text-[12px] text-[#555]">Enter ingredients and a cooked yield to preview.</p>
+              <p className="text-[15px] text-ink-2">Enter ingredients and a cooked yield to preview.</p>
             )}
             {preview.totals.unresolved.length > 0 && (
-              <p className="mt-1 text-[12px] text-[#ea580c]">
+              <p className="mt-1 text-[15px] text-flare">
                 {preview.totals.unresolved.length} ingredient{preview.totals.unresolved.length === 1 ? '' : 's'} couldn’t be calculated — check quantities.
               </p>
             )}
           </div>
 
-          {error && <p className="text-[12px] text-[#ea580c]">{error}</p>}
+          {error && <p className="text-[15px] text-flare">{error}</p>}
         </div>
-
-        <div className="p-4 border-t border-[#1a1a1a] sticky bottom-0 bg-[#111111] max-lg:pb-safe">
-          <button onClick={save} className="w-full gradient-btn py-3 min-h-[48px]">
-            Save recipe
-          </button>
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

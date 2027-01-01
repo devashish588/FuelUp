@@ -31,7 +31,8 @@ export const useProfileStore = create<ProfileState>()(
         set({ ownerId });
         try {
           const profile = await getProfile(ownerId);
-          set({ profile, ready: true, lastError: null });
+          // A saved profile (e.g. pulled from the cloud on a new device) means setup is done.
+          set((s) => ({ profile, isOnboarded: s.isOnboarded || !!profile, ready: true, lastError: null }));
         } catch (error) {
           set({ ready: true, lastError: error instanceof Error ? error.message : 'Unable to load your profile.' });
         }

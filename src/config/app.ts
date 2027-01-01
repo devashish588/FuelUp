@@ -34,5 +34,5 @@ export const APP_META = {
   name: 'FuelUp',
   description:
     'Track calories, workouts, body metrics, and habits all in one app. Your all-in-one fitness companion.',
-  themeColor: '#0b0b0c',
+  themeColor: '#e3e8e4',
 } as const;

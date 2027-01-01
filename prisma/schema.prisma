@@ -33,6 +33,7 @@ model User {
   recipeIngredients   RecipeIngredient[]
   recipes             Recipe[]
   targetHistory       TargetHistory[]
+  weeklyPlan          WeeklyPlan?
   workouts            Workout[]
 
   @@map("users")
@@ -256,6 +257,19 @@ model HabitLog {
   @@index([habitId, date])
   @@index([userId, updatedAt])
   @@map("habit_logs")
+}
+
+model WeeklyPlan {
+  id        String   @id
+  userId    String   @unique @map("user_id")
+  days      Json     @default("[]")
+  prs       Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("weekly_plans")
 }
 
 model ProcessedMutation {

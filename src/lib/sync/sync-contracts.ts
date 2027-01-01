@@ -19,6 +19,7 @@ export const SYNC_ENTITIES = [
   'recipe',
   'recipeIngredient',
   'targetHistory',
+  'weeklyPlan',
 ] as const;
 
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];

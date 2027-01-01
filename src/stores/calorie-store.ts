@@ -1,6 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import type { DailyNutrition, FavoriteFood, FoodItem, FoodLog, MealType, QuantityUnit } from '@/lib/types';
+import { COMMON_FOODS } from '@/lib/constants/common-foods';
 import { FOOD_DATABASE } from '@/lib/constants/food-database';
 import { generateId } from '@/lib/utils';
 import { calculateDailyNutrition, calculateMealNutrition, summarizeFoodLogs } from '@/lib/calculations/nutrition';
@@ -74,7 +75,8 @@ export function repeatRequestFromLog(log: FoodLog): RepeatRequest {
 }
 
 const initializeFoodItems = (): FoodItem[] =>
-  FOOD_DATABASE.map((item, i) => ({
+  // Ids are positions, and saved logs point at them: only ever add to the end.
+  [...FOOD_DATABASE, ...COMMON_FOODS].map((item, i) => ({
     ...item,
     id: `food-${i}`,
     created_at: new Date().toISOString(),
@@ -93,7 +95,6 @@ export const useCalorieStore = create<CalorieState>()((set, get) => ({
   clearRepeat: () => set({ repeatRequest: null }),
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const [customs, logs, favorites] = await Promise.all([

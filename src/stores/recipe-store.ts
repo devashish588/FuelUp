@@ -99,7 +99,6 @@ export const useRecipeStore = create<RecipeState>()((set, get) => ({
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const [recipes, ingredients] = await Promise.all([

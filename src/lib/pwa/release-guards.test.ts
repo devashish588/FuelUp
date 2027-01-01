@@ -2,7 +2,7 @@
 // These fail the build if mobile/PWA hardening regresses:
 // viewport must not restrict zoom, reduced-motion + tap rules must exist,
 // and the update banner must reach desktop users too.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -34,8 +34,15 @@ describe('mobile release guards', () => {
     expect(nav).toContain('safe-area-inset-bottom');
   });
 
-  it('numeric inputs declare virtual-keyboard modes', () => {
-    const calories = src('src', 'app', '(main)', 'calories', 'page.tsx');
-    expect(calories.match(/inputMode="decimal"/g)?.length ?? 0).toBeGreaterThan(5);
+  it('every number input asks for a number keyboard', () => {
+    const files = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+    const inputs = files.flatMap((f) => (src('src', f).match(/<input\b[^]*?\/>/g) ?? []).filter((tag) => tag.includes('type="number"')).map((tag) => ({ f, tag })));
+    expect(inputs.length).toBeGreaterThan(15);
+    expect(inputs.filter(({ tag }) => !tag.includes('inputMode')).map(({ f }) => f)).toEqual([]);
+  });
+
+  it('keeps resets inside a cascade layer, where they cannot override utilities', () => {
+    const css = src('src', 'app', 'globals.css');
+    expect(css).not.toMatch(/^\*[^{]*\{[^}]*(margin|padding)\s*:/m);
   });
 });

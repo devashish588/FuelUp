@@ -42,3 +42,16 @@ describe('quick water logging', () => {
     expect(logs[0]).toMatchObject({ habit_id: 'h-w', date: '2026-09-22', value: 2 });
   });
 });
+
+describe('initDefaultHabits', () => {
+  it('gives every user their own habit ids (they are global keys on the server)', () => {
+    const idsFor = () => {
+      useHabitStore.setState({ habits: [], ownerId: null });
+      useHabitStore.getState().initDefaultHabits();
+      return useHabitStore.getState().habits.map((h) => h.id);
+    };
+    const first = idsFor();
+    expect(first.length).toBeGreaterThan(0);
+    expect(idsFor().some((id) => first.includes(id))).toBe(false);
+  });
+});

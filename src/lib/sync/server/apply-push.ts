@@ -51,6 +51,7 @@ const ENTITY_PRIORITY: Record<SyncEntity, number> = {
   habitLog: 3,
   workout: 3,
   recipeIngredient: 3,
+  weeklyPlan: 2,
   targetHistory: 3,
 };
 
@@ -178,6 +179,9 @@ async function applyEntity(
     case 'targetHistory':
       if (operation === 'delete') await deleteTargetHistory(tx, userId, payload.id);
       else await applyTargetHistory(tx, userId, payload);
+      break;
+    case 'weeklyPlan':
+      if (operation !== 'delete') await applyWeeklyPlan(tx, userId, payload);
       break;
   }
 }
@@ -340,6 +344,13 @@ async function applyTargetHistory(tx: Tx, userId: string, p: Record<string, unkn
     create: { id: p.id, ...data },
     update: data,
   });
+}
+
+/** One plan per user. The id is derived here, so a client can't address another user's plan. */
+async function applyWeeklyPlan(tx: Tx, userId: string, p: Record<string, unknown>): Promise<void> {
+  const id = `plan-${userId}`;
+  const data = { userId, days: p.days as Prisma.InputJsonValue, prs: p.prs as Prisma.InputJsonValue };
+  await tx.weeklyPlan.upsert({ where: { id }, create: { id, ...data }, update: data });
 }
 
 async function deleteTargetHistory(tx: Tx, userId: string, id: string): Promise<void> {

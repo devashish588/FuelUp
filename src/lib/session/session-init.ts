@@ -13,6 +13,7 @@ import { useSessionStore } from './session-store';
 import { migrateLegacyStorageToIdb } from '@/lib/migration/legacy-migration';
 import { carryOverDeviceDataToUser } from '@/lib/migration/carryover';
 import { setupSyncTriggers } from '@/lib/sync/sync-triggers';
+import { seedPlanSync } from '@/lib/repositories/workout-repository';
 import { syncNow } from '@/lib/sync/sync-controller';
 import { logger } from '@/lib/logger/logger';
 import { useProfileStore } from '@/stores/profile-store';
@@ -24,10 +25,38 @@ import { useCalorieStore } from '@/stores/calorie-store';
 import { useRecipeStore } from '@/stores/recipe-store';
 import { useEnergyStore } from '@/stores/energy-store';
 
+const LAST_USER_KEY = 'fuelup-last-user';
+
+interface LastUser {
+  clerkUserId: string;
+  ownerId: string;
+}
+
+/** Who last signed in on this device, so their data opens without a network. */
+export function readLastUser(): LastUser | null {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(LAST_USER_KEY) ?? 'null') as LastUser | null;
+    return value && typeof value.clerkUserId === 'string' && typeof value.ownerId === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastUser(value: LastUser | null): void {
+  try {
+    if (value) window.localStorage.setItem(LAST_USER_KEY, JSON.stringify(value));
+    else window.localStorage.removeItem(LAST_USER_KEY);
+  } catch {
+    // Private mode: offline start falls back to the device namespace.
+  }
+}
+
 interface InitParams {
   isLoaded: boolean;
   isSignedIn: boolean;
   clerkUserId: string | null;
+  /** Clerk can't be reached: open this device's data without waiting for it. */
+  authUnavailable?: boolean;
 }
 
 let inFlight: Promise<void> | null = null;
@@ -68,10 +97,11 @@ async function loadDomainStores(ownerId: string): Promise<void> {
 
 /** Boot (or re-boot on auth change) the local-first session. Idempotent. */
 export function initLocalSession(params: InitParams): Promise<void> {
-  if (!params.isLoaded) return Promise.resolve();
-  const cacheKey = `${params.isSignedIn ? 'in' : 'out'}:${params.clerkUserId ?? '-'}`;
+  if (!params.isLoaded && !params.authUnavailable) return Promise.resolve();
+  const cacheKey = params.authUnavailable ? 'offline' : `${params.isSignedIn ? 'in' : 'out'}:${params.clerkUserId ?? '-'}`;
   if (initializedFor === cacheKey && inFlight === null) return Promise.resolve();
-  if (inFlight) return inFlight;
+  // Sign-in state can settle while an offline boot is still running: go next, don't get dropped.
+  if (inFlight) return inFlight.then(() => initLocalSession(params));
 
   inFlight = (async () => {
     const deviceOwner = toDeviceOwner(getOrCreateDeviceId());
@@ -80,12 +110,24 @@ export function initLocalSession(params: InitParams): Promise<void> {
     let fuelUpUserId: string | null = null;
 
     if (params.isSignedIn && params.clerkUserId) {
-      const resolved = await fetchFuelUpUserId();
+      const last = readLastUser();
+      const known = last?.clerkUserId === params.clerkUserId ? last.ownerId : null;
+      const resolved = (await fetchFuelUpUserId()) ?? known;
       if (resolved) {
         ownerId = resolved;
         mode = 'user';
         fuelUpUserId = resolved;
+        writeLastUser({ clerkUserId: params.clerkUserId, ownerId: resolved });
       }
+    } else if (params.authUnavailable) {
+      const last = readLastUser();
+      if (last) {
+        ownerId = last.ownerId;
+        mode = 'user';
+        fuelUpUserId = last.ownerId;
+      }
+    } else {
+      writeLastUser(null); // a real sign-out
     }
 
     // Legacy localStorage → this owner's namespace (markers make it a no-op rerun).
@@ -114,6 +156,8 @@ export function initLocalSession(params: InitParams): Promise<void> {
     });
 
     await loadDomainStores(ownerId);
+    // Someone with data on this device goes straight in, before any network.
+    if (useProfileStore.getState().isOnboarded) useSessionStore.getState().setBooted();
 
     // Sync triggers + initial cycle (user namespaces only; device-local
     // never uploads — enforced inside the controller).
@@ -121,11 +165,14 @@ export function initLocalSession(params: InitParams): Promise<void> {
     if (mode === 'user') {
       try {
         await syncNow();
+        if (!params.authUnavailable && (await seedPlanSync(ownerId))) await syncNow();
       } catch (error) {
         logger.error('Initial sync failed (non-fatal; local data intact)', {});
         void error;
       }
     }
+    useHabitStore.getState().initDefaultHabits();
+    useSessionStore.getState().setBooted();
     initializedFor = cacheKey;
   })().finally(() => {
     inFlight = null;

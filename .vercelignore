@@ -1,0 +1,9 @@
+# The openGym copy isn't part of FuelUp. Left in, Vercel turns every file in
+# /api into a serverless function and goes over the plan's limit.
+# Leading slashes matter: src/app/api must still deploy.
+/api
+/frontend
+/kubernetes
+/mcp
+/web
+/website

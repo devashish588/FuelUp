@@ -77,16 +77,14 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
 
   return (
     <div>
-      <div className="flex gap-2 mb-4" role="tablist" aria-label="AI input mode">
+      <div className="flex gap-2 mb-4" role="tablist" aria-label="How to add it">
         {MODES.map((m) => (
           <button
             key={m.key}
             role="tab"
             aria-selected={mode === m.key}
             onClick={() => switchMode(m.key)}
-            className={`flex-1 py-2.5 rounded-xl text-[12px] font-bold flex items-center justify-center gap-1.5 min-h-[44px] ${
-              mode === m.key ? 'gradient-btn' : 'bg-[#1a1a1a] text-[#777] border border-[#222]'
-            }`}
+            className="chip flex-1 justify-center gap-1.5 px-1"
           >
             <m.icon className="w-3.5 h-3.5" />
             {m.label}
@@ -100,7 +98,7 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
         <LabelScanPanel />
       ) : items === null ? (
         <div className="space-y-3">
-          <label htmlFor="ai-meal-text" className="text-[11px] font-bold text-[#555] uppercase tracking-wider">
+          <label htmlFor="ai-meal-text" className="text-[14px] font-bold text-ink-2">
             Describe your meal
           </label>
           <textarea
@@ -111,28 +109,28 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
             rows={3}
             maxLength={500}
             disabled={parsing || offline}
-            className="dark-input resize-none"
+            className="field resize-none"
             aria-describedby="ai-hint"
           />
-          <p id="ai-hint" className="text-[11px] text-[#555]">
-            AI suggests foods — you review and confirm. Nutrition always comes from FuelUp&apos;s food data.
+          <p id="ai-hint" className="text-[14px] text-ink-2">
+            You check every item before it&apos;s added. Calories come from FuelUp&apos;s food list.
           </p>
           {offline ? (
-            <p role="status" className="text-[12px] text-[#f59e0b]">
+            <p role="status" className="text-[15px] text-ink">
               You&apos;re offline. Manual food logging is available.
             </p>
           ) : (
-            <button onClick={parse} disabled={parsing || text.trim().length === 0} className="w-full gradient-btn py-3 min-h-[48px] flex items-center justify-center gap-2">
+            <button onClick={parse} disabled={parsing || text.trim().length === 0} className="w-full btn py-3 min-h-[48px] flex items-center justify-center gap-2">
               <Sparkles className="w-4 h-4" />
-              {parsing ? 'Understanding your meal…' : 'Parse meal'}
+              {parsing ? 'Understanding your meal…' : 'Find the foods'}
             </button>
           )}
           <div aria-live="polite">
-            {matching && <p className="text-[12px] text-[#777]">Matching foods…</p>}
+            {matching && <p className="text-[15px] text-ink-2">Matching foods…</p>}
             {error && (
-              <div role="alert" className="rounded-xl bg-[#1a1208] border border-[#3a2a10] p-3">
-                <p className="text-[12px] text-[#f59e0b]">{error.message}</p>
-                <button onClick={parse} className="mt-2 text-[12px] font-bold text-white underline">
+              <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
+                <p className="text-[15px] text-ink">{error.message}</p>
+                <button onClick={parse} className="mt-2 text-[15px] font-bold text-ink underline">
                   Try again
                 </button>
               </div>

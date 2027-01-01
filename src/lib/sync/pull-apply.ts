@@ -9,6 +9,8 @@
 // clean state only). Event rows merge by id — independent events from two
 // devices always both survive.
 // =============================================
+import type { LocalWeeklyPlan } from '@/lib/db/local-entities';
+import { isPlanSeeded, planHasContent } from '@/lib/repositories/workout-repository';
 import type { FuelUpLocalDb } from '@/lib/db/local-db';
 import { repoContext } from '@/lib/repositories/base';
 import { generateId } from '@/lib/utils';
@@ -70,7 +72,7 @@ export async function applyPullResponse(
 
   await d.transaction(
     'rw',
-    [d.profiles, d.foodItems, d.foodLogs, d.exercises, d.workouts, d.workoutExercises, d.exerciseSets, d.bodyMetrics, d.habits, d.habitLogs, d.favoriteFoods, d.recipes, d.recipeIngredients, d.targetHistory, d.meta],
+    [d.profiles, d.foodItems, d.foodLogs, d.exercises, d.workouts, d.workoutExercises, d.exerciseSets, d.bodyMetrics, d.habits, d.habitLogs, d.favoriteFoods, d.recipes, d.recipeIngredients, d.targetHistory, d.weeklyPlans, d.meta],
     async () => {
       for (const [entity, list] of Object.entries(response.changes) as [SyncEntity, SyncChange[]][]) {
         for (const change of list ?? []) {
@@ -217,6 +219,19 @@ async function applyRow(
         created_at: str(row.createdAt, nowIsoFallback()),
       });
       return true;
+    case 'weeklyPlan': {
+      const incoming: LocalWeeklyPlan = {
+        ownerId: o,
+        days: (Array.isArray(row.days) ? row.days : []) as LocalWeeklyPlan['days'],
+        prs: (Array.isArray(row.prs) ? row.prs : []) as LocalWeeklyPlan['prs'],
+        updatedAt: str(row.updatedAt, nowIsoFallback()),
+      };
+      const local = await d.weeklyPlans.get(o);
+      // A plan built here before plans synced has never been pushed: merge it in, lose nothing.
+      const unsynced = local && planHasContent(local) && !(await isPlanSeeded(o, d));
+      await d.weeklyPlans.put(unsynced ? mergePlans(incoming, local) : incoming);
+      return true;
+    }
     case 'targetHistory':
       await d.targetHistory.put({
         id,
@@ -445,9 +460,22 @@ async function applyDeletion(d: FuelUpLocalDb, o: string, entity: SyncEntity, de
     case 'targetHistory':
       await d.targetHistory.delete(id);
       break;
+    case 'weeklyPlan':
     case 'profile':
-      break; // profiles are never tombstoned
+      break; // one row per user, never tombstoned
   }
+}
+
+/** Server days win; days it has empty (or lacks) keep the local exercises. Records are united by id. */
+function mergePlans(server: LocalWeeklyPlan, local: LocalWeeklyPlan): LocalWeeklyPlan {
+  const serverDays = new Map(server.days.map((day) => [day.day, day]));
+  const days = local.days.map((day) => {
+    const s = serverDays.get(day.day);
+    serverDays.delete(day.day);
+    return s && s.exercises.length > 0 ? s : day;
+  });
+  const prs = new Map([...local.prs, ...server.prs].map((pr) => [pr.id, pr]));
+  return { ...server, days: [...days, ...serverDays.values()], prs: [...prs.values()] };
 }
 
 function nowIsoFallback(): string {

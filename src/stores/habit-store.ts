@@ -50,7 +50,8 @@ function defaultHabits(): Habit[] {
   const now = new Date().toISOString();
   return DEFAULT_HABITS.map((h, i) => ({
     ...h,
-    id: `habit-${i}`,
+    // Unique per user: ids are global primary keys on the server.
+    id: generateId(),
     user_id: LOCAL_OWNER_ID,
     frequency: 'daily' as const,
     is_active: true,
@@ -68,13 +69,13 @@ export const useHabitStore = create<HabitState>()((set, get) => ({
   lastError: null,
 
   load: async (ownerId) => {
-    if (get().ownerId === ownerId && get().ready) return;
     set({ ownerId });
     try {
       const [habits, habitLogs] = await Promise.all([
         listHabits(ownerId),
         listAllHabitLogs(ownerId),
       ]);
+      habits.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.created_at.localeCompare(b.created_at));
       set({ habits, habitLogs, ready: true, lastError: null });
     } catch (error) {
       set({ ready: true, lastError: error instanceof Error ? error.message : 'Unable to load your habits.' });

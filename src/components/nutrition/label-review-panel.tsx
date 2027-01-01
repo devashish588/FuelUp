@@ -78,37 +78,37 @@ export function LabelReviewPanel({
   if (savedName) {
     return (
       <div className="space-y-3" aria-live="polite">
-        <div className="rounded-xl bg-[#0e1a12] border border-[#1d3a26] p-4 flex items-start gap-2">
-          <Check className="w-5 h-5 text-[#10b981] shrink-0 mt-0.5" />
+        <div className="rounded-xl bg-panel border border-ink p-4 flex items-start gap-2">
+          <Check className="w-5 h-5 text-ink shrink-0 mt-0.5" />
           <div>
-            <p className="text-[13px] font-bold text-white">Saved “{savedName}” to My Foods.</p>
-            <p className="text-[12px] text-[#777] mt-1">
+            <p className="text-[15px] font-bold text-ink">Saved “{savedName}” to My Foods.</p>
+            <p className="text-[15px] text-ink-2 mt-1">
               No meal was logged — find it in Search when you&apos;re ready to log a quantity.
             </p>
           </div>
         </div>
-        <button onClick={onReset} className="w-full py-3 min-h-[48px] rounded-xl bg-[#1a1a1a] text-[#AAA] border border-[#222] text-[13px] font-bold">
+        <button onClick={onReset} className="w-full py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold">
           Scan another label
         </button>
       </div>
     );
   }
 
-  const input = 'dark-input';
-  const lab = 'text-[11px] font-bold text-[#555] uppercase tracking-wider';
+  const input = 'field';
+  const lab = 'text-[14px] font-bold text-ink-2';
   return (
     <div className="space-y-3" aria-live="polite">
       <div className="flex items-center justify-between">
-        <h3 className="text-[14px] font-bold text-white">Review Nutrition Label</h3>
-        <button onClick={onReset} className="text-[12px] text-[#777] hover:text-white flex items-center gap-1">
+        <h3 className="text-[14px] font-bold text-ink">Review Nutrition Label</h3>
+        <button onClick={onReset} className="text-[15px] text-ink-2 hover:text-ink flex items-center gap-1">
           <X className="w-3.5 h-3.5" /> Start over
         </button>
       </div>
-      <p className="text-[11px] text-[#555] leading-relaxed">
+      <p className="text-[14px] text-ink-2 leading-relaxed">
         Review before saving — values come from the label photo and were not independently verified by FuelUp.
       </p>
       {initial.warnings.map((w) => (
-        <p key={w} className="text-[11px] text-[#f59e0b] leading-relaxed">
+        <p key={w} className="text-[14px] text-ink leading-relaxed">
           • {w}
         </p>
       ))}
@@ -148,14 +148,14 @@ export function LabelReviewPanel({
         </div>
       ))}
       {formError && (
-        <div role="alert" className="rounded-xl bg-[#1a1208] border border-[#3a2a10] p-3">
-          <p className="text-[12px] text-[#f59e0b]">{formError}</p>
+        <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
+          <p className="text-[15px] text-ink">{formError}</p>
         </div>
       )}
-      <button onClick={save} className="w-full gradient-btn py-3 min-h-[48px]">
+      <button onClick={save} className="w-full btn py-3 min-h-[48px]">
         Save to My Foods
       </button>
-      <p className="text-[11px] text-[#555]">Saving creates a food — nothing is logged until you log it from Search.</p>
+      <p className="text-[14px] text-ink-2">Saving creates a food — nothing is logged until you log it from Search.</p>
     </div>
   );
 }
