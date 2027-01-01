@@ -10,6 +10,8 @@ import type { ExerciseSet, Workout } from '@/lib/types';
 export const MAX_PLATE_JUMP_KG = 2.5;
 /** Relative ceiling: a suggestion never exceeds 5% over the top set. */
 export const MAX_RELATIVE_JUMP = 0.05;
+/** With a known equipment step, a jump over this share of the weight becomes an extra rep instead. */
+export const MAX_EQUIPMENT_JUMP = 0.08;
 /** Smallest meaningful plate increment; below this we repeat instead. */
 export const MIN_MEANINGFUL_JUMP_KG = 0.5;
 /** History window and recency limits (days). */
@@ -138,7 +140,7 @@ function fmtTop(weightKg: number | null, reps: number): string {
 export function getProgressionGuidance(
   sessions: SessionSummary[],
   today: string,
-  opts?: { windowDays?: number; recencyDays?: number }
+  opts?: { windowDays?: number; recencyDays?: number; step?: number }
 ): ProgressionGuidance {
   const windowDays = opts?.windowDays ?? HISTORY_WINDOW_DAYS;
   const recencyDays = opts?.recencyDays ?? RECENCY_LIMIT_DAYS;
@@ -220,9 +222,20 @@ export function getProgressionGuidance(
   const earnedIncrease =
     !declined && (strictlyBetter ? rpe === null || rpe <= 8 : rpe !== null && rpe <= 8);
   if (earnedIncrease) {
-    const increment = plateIncrementKg(ct.weight_kg);
-    if (increment !== null) {
-      const next = Math.round((ct.weight_kg + increment) * 10) / 10;
+    const step = opts?.step;
+    // The smallest jump this equipment allows, if that is a small enough jump.
+    const next = step
+      ? (step <= ct.weight_kg * MAX_EQUIPMENT_JUMP ? Math.floor((ct.weight_kg + step) / step + 1e-6) * step : null)
+      : (plateIncrementKg(ct.weight_kg) === null ? null : Math.round((ct.weight_kg + plateIncrementKg(ct.weight_kg)!) * 10) / 10);
+    if (next === null && step) {
+      return {
+        latest: cur, previous: prev, status: 'ok',
+        suggestion: { weight_kg: ct.weight_kg, reps: ct.reps + 1 },
+        rationale: `The next weight up is a big jump from ${ct.weight_kg}kg. One more rep first is the smaller step.`,
+      };
+    }
+    if (next !== null && next > ct.weight_kg) {
+      const increment = Math.round((next - ct.weight_kg) * 100) / 100;
       return {
         latest: cur,
         previous: prev,
@@ -255,4 +268,10 @@ export function resolveSuggestionTarget(
 ): SuggestionTarget {
   const empty = (sets ?? []).find((s) => s && s.weight_kg === null && s.reps === null);
   return empty ? { type: 'update', setId: empty.id } : { type: 'create' };
+}
+
+/** Smallest jump you can really load: 1.25 kg a side, a pin on a stack, the next pair of dumbbells. */
+export function weightStep(tags: readonly string[]): number {
+  if (tags.includes('dumbbell') || tags.includes('kettlebell')) return 2;
+  return tags.some((t) => t === 'barbell' || t === 'machine' || t === 'cable') ? 2.5 : 0.5;
 }

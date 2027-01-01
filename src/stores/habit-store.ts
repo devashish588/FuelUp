@@ -61,6 +61,14 @@ function defaultHabits(): Habit[] {
   }));
 }
 
+/** Done if it met the target on the day, or meets today's. Every count and picture uses this, so they agree. */
+export const isDone = (log: Pick<HabitLog, 'completed' | 'value'>, habit: Pick<Habit, 'target_value'>) => log.value > 0 && (log.completed || log.value >= habit.target_value);
+
+function doneDates({ habits, habitLogs }: Pick<HabitState, 'habits' | 'habitLogs'>, habitId: string): string[] {
+  const habit = habits.find((h) => h.id === habitId);
+  return habit ? habitLogs.filter((l) => l.habit_id === habitId && isDone(l, habit)).map((l) => l.date) : [];
+}
+
 export const useHabitStore = create<HabitState>()((set, get) => ({
   habits: [],
   habitLogs: [],
@@ -184,19 +192,9 @@ export const useHabitStore = create<HabitState>()((set, get) => ({
   getLogForHabit: (habitId, date) =>
     get().habitLogs.find((l) => l.habit_id === habitId && l.date === date),
 
-  getStreak: (habitId) => {
-    const completedDates = get()
-      .habitLogs.filter((l) => l.habit_id === habitId && l.completed)
-      .map((l) => l.date);
-    return calculateStreak(completedDates);
-  },
+  getStreak: (habitId) => calculateStreak(doneDates(get(), habitId)),
 
-  getCompletionRate: (habitId, days) => {
-    const completedDates = get()
-      .habitLogs.filter((l) => l.habit_id === habitId && l.completed)
-      .map((l) => l.date);
-    return calculateCompletionRate(completedDates, days);
-  },
+  getCompletionRate: (habitId, days) => calculateCompletionRate(doneDates(get(), habitId), days),
 
   getHabitLogsInRange: (habitId, startDate, endDate) =>
     get().habitLogs.filter(

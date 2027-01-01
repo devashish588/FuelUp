@@ -22,7 +22,7 @@ export function BodyView({ className, ...props }: Omit<BodySceneProps, 'onReady'
       ) : (
         <BodyScene {...props} onReady={() => setState('ready')} onFail={() => setState('flat')} />
       )}
-      {state === 'loading' && <p role="status" className="absolute inset-0 grid place-items-center text-[15px] text-on-brand-2">Loading your body map</p>}
+      {state === 'loading' && <p role="status" className="absolute inset-0 grid place-items-center text-[0.9375rem] text-on-brand-2">Loading your body map</p>}
     </div>
   );
 }

@@ -70,7 +70,7 @@ describe('deriveEnergyState — synthetic scenarios', () => {
     const { logs, metrics } = fixture(2700, 80, 80);
     const s = deriveEnergyState({ profile: profile(), foodLogs: logs, metrics, history: [], today: TODAY });
     expect(s.mode).toBe('adaptive');
-    expect(s.validNutritionDays).toBe(21);
+    expect(s.validNutritionDays).toBe(20); // 21 logged, but today isn't over
     expect(s.averageIntakeKcal).toBe(2700);
     expect(s.maintenance).not.toBeNull();
     expect(s.maintenance!.estimate).toBe(2700);
@@ -117,7 +117,7 @@ describe('deriveEnergyState — synthetic scenarios', () => {
     const { logs, metrics } = fixture(2700, 80, 80);
     logs.push(log('fl-empty', 21, 50)); // placeholder day inside the window
     const s = deriveEnergyState({ profile: profile(), foodLogs: logs, metrics, history: [], today: TODAY });
-    expect(s.validNutritionDays).toBe(21);
+    expect(s.validNutritionDays).toBe(20); // 21 logged, but today isn't over
     expect(s.averageIntakeKcal).toBe(2700);
   });
 });

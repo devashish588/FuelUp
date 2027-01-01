@@ -64,25 +64,10 @@ export async function addFoodLog(ownerId: string, log: FoodLog, db?: FuelUpLocal
   try {
     // The embedded food_item snapshot is kept intentionally: logs render
     // offline and survive the referenced food being deleted (same as today).
-    // It is stripped before sync (the server joins foodItemId itself).
+    // It is stripped before sync.
     await d.foodLogs.put({ ...log, ownerId: o });
     const syncPayload = withoutKeys(log, 'food_item');
-    // Seed-catalog foods never sync as items; the snapshot lets the server
-    // provision a shared stub so the log's FK stays valid (see apply-push).
-    const snapshot = log.food_item
-      ? {
-          foodSnapshot: {
-            name: log.food_item.name,
-            brand: log.food_item.brand ?? '',
-            serving_unit: log.food_item.serving_unit,
-            calories_per_serving: log.food_item.calories_per_serving,
-            protein_g: log.food_item.protein_g,
-            carbs_g: log.food_item.carbs_g,
-            fat_g: log.food_item.fat_g,
-          },
-        }
-      : {};
-    await enqueueSyncEvent(o, { entity: 'foodLog', entityId: log.id, operation: 'upsert', payload: { ...syncPayload, ...snapshot } }, d);
+    await enqueueSyncEvent(o, { entity: 'foodLog', entityId: log.id, operation: 'upsert', payload: syncPayload }, d);
     return log;
   } catch (error) {
     repoError('food log', 'save', error);

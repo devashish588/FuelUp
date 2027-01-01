@@ -19,6 +19,7 @@ import {
   saveCustomFood,
   updateFoodLog as updateFoodLogRow,
 } from '@/lib/repositories/nutrition-repository';
+import { listRecipes } from '@/lib/repositories/recipe-repository';
 import { writeThrough } from './write-through';
 
 interface CalorieState {
@@ -97,11 +98,16 @@ export const useCalorieStore = create<CalorieState>()((set, get) => ({
   load: async (ownerId) => {
     set({ ownerId });
     try {
-      const [customs, logs, favorites] = await Promise.all([
+      const [foods, recipes, logs, favorites] = await Promise.all([
         listCustomFoods(ownerId),
+        listRecipes(ownerId),
         listAllFoodLogs(ownerId),
         listFavorites(ownerId),
       ]);
+      // Rows come back in id order, which is random: put them in the order they were logged.
+      logs.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      const portion = new Map(recipes.map((r) => [r.id, r.serving_quantity]));
+      const customs = foods.map((f) => (f.count_weight_g == null && portion.get(f.id) ? { ...f, count_weight_g: portion.get(f.id) } : f));
       set({ foodItems: [...initializeFoodItems(), ...customs], foodLogs: logs, favorites, ready: true, lastError: null });
     } catch (error) {
       set({ ready: true, lastError: error instanceof Error ? error.message : 'Unable to load your food logs.' });
@@ -189,7 +195,8 @@ export const useCalorieStore = create<CalorieState>()((set, get) => ({
   getRecentFoods: () => {
     const logs = get().foodLogs;
     const items = get().foodItems;
-    const recentIds = [...new Set(logs.slice(-20).map((l) => l.food_item_id))];
+    const newest = [...logs].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 60);
+    const recentIds = [...new Set(newest.map((l) => l.food_item_id))].slice(0, 15);
     return recentIds.map((id) => items.find((f) => f.id === id)).filter(Boolean) as FoodItem[];
   },
 

@@ -494,7 +494,7 @@ describe('sync engine', () => {
     expect(stateA.mode).toBe('adaptive');
     expect(stateB.mode).toBe('adaptive');
     expect(stateB.maintenance?.estimate).toBe(stateA.maintenance?.estimate);
-    expect(stateB.validNutritionDays).toBe(16);
+    expect(stateB.validNutritionDays).toBe(15); // today isn't over
     expect(stateB.weightObservations).toBe(6);
 
     // Device B backfills a weigh-in; after sync both devices converge again.
@@ -511,7 +511,8 @@ describe('sync engine', () => {
     expect(stateA2.weightObservations).toBe(7);
     expect(stateA2.maintenance?.estimate).toBe(stateB2.maintenance?.estimate);
     // History rows are raw facts too: the rate entry is visible on both.
-    expect(stateA2.lastChange).toMatchObject({ id: 'th-rate', new_rate_kg_per_week: 0.4 });
-    expect(stateB2.lastChange).toMatchObject({ id: 'th-rate', new_rate_kg_per_week: 0.4 });
+    for (const db of [dbA, dbB]) expect(await listTargetHistory(o, db)).toMatchObject([{ id: 'th-rate', new_rate_kg_per_week: 0.4 }]);
+    // It changed the pace, not the target, so it doesn't restart the weekly wait.
+    expect([stateA2.lastChange, stateB2.lastChange]).toEqual([null, null]);
   });
 });

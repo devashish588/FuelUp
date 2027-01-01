@@ -46,9 +46,9 @@ export function Barbell({ weight }: { weight: number }) {
           </AnimatePresence>
         </div>
       </motion.div>
-      <p className="min-w-0 py-3 text-[15px]">
-        {plates.length > 0 ? <><span className="text-ink-2">Each side</span><br /><span className="num text-[18px]">{words}</span></> : <span className="text-ink-2">{weight < 20 ? 'Lighter than a 20 kg bar' : 'Empty 20 kg bar'}</span>}
-        {missing > 0 && <span className="block text-[14px] text-ink-2">{missing} kg can&apos;t be made with plates</span>}
+      <p className="min-w-0 py-3 text-[0.9375rem]">
+        {plates.length > 0 ? <><span className="text-ink-2">Each side</span><br /><span className="num text-[1.125rem]">{words}</span></> : <span className="text-ink-2">{weight < 20 ? 'Lighter than a 20 kg bar' : 'Empty 20 kg bar'}</span>}
+        {missing > 0 && <span className="block text-[0.875rem] text-ink-2">{missing} kg can&apos;t be made with plates</span>}
       </p>
     </div>
   );

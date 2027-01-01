@@ -57,13 +57,13 @@ export function MealScanPanel({ date, onLogged }: { date: string; onLogged: () =
       const hint = resolved.find((r) => r.mealHint)?.mealHint;
       setMeal(hint ?? 'lunch');
       setItems(resolved);
-      setNotice(`Found ${resolved.length} item${resolved.length === 1 ? '' : 's'} — confirm every portion before adding.`);
+      setNotice(`Found ${resolved.length} item${resolved.length === 1 ? '' : 's'}. Check each amount before adding.`);
       setPhase('review');
       // Image lifecycle: analysis done → discard immediately, keep review.
       discardImage();
     } catch (e) {
       const err = e as AiClientError;
-      setError({ message: err.message ?? 'AI unavailable — use manual logging.', retryable: err.retryable !== false });
+      setError({ message: err.message ?? 'That isn’t working right now. Search for the food instead.', retryable: err.retryable !== false });
       setPhase('preview');
     } finally {
       setAnalyzing(false);
@@ -81,7 +81,7 @@ export function MealScanPanel({ date, onLogged }: { date: string; onLogged: () =
         date={date}
         onConfirmed={onLogged}
         onReset={reset}
-        title="Review scanned meal"
+        title="Check the foods"
       />
     );
   }
@@ -89,12 +89,12 @@ export function MealScanPanel({ date, onLogged }: { date: string; onLogged: () =
   if (phase === 'preview' && image && previewUrl) {
     return (
       <div className="space-y-3" aria-live="polite">
-        <h3 className="text-[14px] font-bold text-ink">Check your photo</h3>
+        <h3 className="text-[0.875rem] font-bold text-ink">Check your photo</h3>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={previewUrl} alt="Captured meal preview" className="w-full max-h-64 object-cover rounded-xl border border-line" />
         <div>
-          <label htmlFor="meal-scan-text" className="text-[14px] font-bold text-ink-2">
-            Clarification (optional)
+          <label htmlFor="meal-scan-text" className="text-[0.9375rem] font-medium">
+            Anything to add?
           </label>
           <input
             id="meal-scan-text"
@@ -107,27 +107,27 @@ export function MealScanPanel({ date, onLogged }: { date: string; onLogged: () =
           />
         </div>
         {offline ? (
-          <p role="status" className="text-[15px] text-ink">
-            You&apos;re offline. Save this image? Not available in this version — manual logging works offline.
+          <p role="status" className="text-[0.9375rem] text-ink">
+            You&apos;re offline. Photos need a connection; searching for foods doesn&apos;t.
           </p>
         ) : (
           <button onClick={analyze} disabled={analyzing} className="w-full btn py-3 min-h-[48px] flex items-center justify-center gap-2">
-            <Camera className="w-4 h-4" /> {analyzing ? 'Analyzing meal…' : 'Analyze Meal'}
+            <Camera className="w-4 h-4" /> {analyzing ? 'Looking…' : 'Find the foods'}
           </button>
         )}
         <button
           onClick={reset}
           disabled={analyzing}
-          className="w-full py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold"
+          className="btn-quiet w-full"
         >
           Retake
         </button>
         <div aria-live="polite">
           {error && (
             <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
-              <p className="text-[15px] text-ink">{error.message}</p>
+              <p className="text-[0.9375rem] text-ink">{error.message}</p>
               {!offline && (
-                <button onClick={analyze} className="mt-2 text-[15px] font-bold text-ink underline">
+                <button onClick={analyze} className="mt-2 text-[0.9375rem] font-bold text-ink underline">
                   Try again
                 </button>
               )}
@@ -141,8 +141,8 @@ export function MealScanPanel({ date, onLogged }: { date: string; onLogged: () =
   if (phase === 'analyzing') {
     return (
       <div className="space-y-3" aria-live="polite">
-        <p role="status" className="text-[15px] text-ink-2">
-          Analyzing meal… Matching foods…
+        <p role="status" className="text-[0.9375rem] text-ink-2">
+          Looking… Matching foods…
         </p>
       </div>
     );

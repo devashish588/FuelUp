@@ -20,7 +20,7 @@ async function createDetector(): Promise<Detector> {
 
 type State = { at: 'scanning' } | { at: 'looking'; code: string } | { at: 'problem'; message: string };
 
-export function BarcodeScanner({ onFood, onLabel, onCreate }: { onFood: (food: FoodItem) => void; onLabel: () => void; onCreate: () => void }) {
+export function BarcodeScanner({ onFood, onLabel, onCreate }: { onFood: (food: FoodItem) => void; /** Left out where photos aren't available. */ onLabel?: () => void; onCreate: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const addFoodItem = useCalorieStore((s) => s.addFoodItem);
   const [state, setState] = useState<State>({ at: 'scanning' });
@@ -78,9 +78,9 @@ export function BarcodeScanner({ onFood, onLabel, onCreate }: { onFood: (food: F
   if (state.at === 'problem') {
     return (
       <div className="grid gap-3" role="alert">
-        <p className="heading text-[20px]">{state.message}</p>
+        <p className="heading text-[1.25rem]">{state.message}</p>
         <p className="text-ink-2">Photograph the nutrition label instead, or type it in once and it&apos;s saved for next time.</p>
-        <button type="button" className="btn mt-2" onClick={onLabel}>Photograph the label</button>
+        {onLabel && <button type="button" className="btn mt-2" onClick={onLabel}>Photograph the label</button>}
         <button type="button" className="btn-quiet" onClick={onCreate}>Type it in</button>
         <button type="button" className="btn-quiet" onClick={() => setState({ at: 'scanning' })}>Scan again</button>
       </div>
@@ -103,7 +103,7 @@ export function BarcodeScanner({ onFood, onLabel, onCreate }: { onFood: (food: F
         <input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" placeholder="Or type the barcode number" aria-label="Barcode number" className="field" />
         <button type="submit" disabled={!code || !scanning} className="btn-quiet">Find</button>
       </form>
-      {typed.replace(/\D/g, '').length >= 12 && !code && <p className="text-[15px] text-flare">That number has a typo. Check it against the pack.</p>}
+      {typed.replace(/\D/g, '').length >= 12 && !code && <p className="text-[0.9375rem] text-flare">That number has a typo. Check it against the pack.</p>}
     </div>
   );
 }

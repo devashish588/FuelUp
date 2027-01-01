@@ -11,19 +11,15 @@
 import { getOrCreateDeviceId, isDeviceOwner, toDeviceOwner } from './owner';
 import { useSessionStore } from './session-store';
 import { migrateLegacyStorageToIdb } from '@/lib/migration/legacy-migration';
-import { carryOverDeviceDataToUser } from '@/lib/migration/carryover';
+import { carryOverDeviceDataToUser, mergeDuplicateHabits } from '@/lib/migration/carryover';
 import { setupSyncTriggers } from '@/lib/sync/sync-triggers';
 import { seedPlanSync } from '@/lib/repositories/workout-repository';
 import { syncNow } from '@/lib/sync/sync-controller';
+import { loadAllStores } from './load-stores';
+import { startTabSync } from './tab-sync';
 import { logger } from '@/lib/logger/logger';
 import { useProfileStore } from '@/stores/profile-store';
-import { useMetricsStore } from '@/stores/metrics-store';
 import { useHabitStore } from '@/stores/habit-store';
-import { useExerciseStore } from '@/stores/exercise-store';
-import { useWorkoutPlannerStore } from '@/stores/workout-planner-store';
-import { useCalorieStore } from '@/stores/calorie-store';
-import { useRecipeStore } from '@/stores/recipe-store';
-import { useEnergyStore } from '@/stores/energy-store';
 
 const LAST_USER_KEY = 'fuelup-last-user';
 
@@ -79,22 +75,6 @@ async function fetchFuelUpUserId(): Promise<string | null> {
   }
 }
 
-async function loadDomainStores(ownerId: string): Promise<void> {
-  const results = await Promise.allSettled([
-    useProfileStore.getState().load(ownerId),
-    useMetricsStore.getState().load(ownerId),
-    useHabitStore.getState().load(ownerId),
-    useExerciseStore.getState().load(ownerId),
-    useWorkoutPlannerStore.getState().load(ownerId),
-    useCalorieStore.getState().load(ownerId),
-    useRecipeStore.getState().load(ownerId),
-    useEnergyStore.getState().load(ownerId),
-  ]);
-  for (const r of results) {
-    if (r.status === 'rejected') logger.error('Domain store load failed', {});
-  }
-}
-
 /** Boot (or re-boot on auth change) the local-first session. Idempotent. */
 export function initLocalSession(params: InitParams): Promise<void> {
   if (!params.isLoaded && !params.authUnavailable) return Promise.resolve();
@@ -138,7 +118,7 @@ export function initLocalSession(params: InitParams): Promise<void> {
       void error;
     }
 
-    // Signed in with pre-existing device data → carry over once.
+    // Signed in with data on this device → it joins the account and uploads.
     if (mode === 'user' && !isDeviceOwner(ownerId)) {
       try {
         await carryOverDeviceDataToUser(deviceOwner, ownerId);
@@ -155,17 +135,22 @@ export function initLocalSession(params: InitParams): Promise<void> {
       clerkUserId: params.clerkUserId,
     });
 
-    await loadDomainStores(ownerId);
+    await loadAllStores(ownerId);
     // Someone with data on this device goes straight in, before any network.
     if (useProfileStore.getState().isOnboarded) useSessionStore.getState().setBooted();
 
     // Sync triggers + initial cycle (user namespaces only; device-local
     // never uploads — enforced inside the controller).
     setupSyncTriggers();
+    startTabSync();
     if (mode === 'user') {
       try {
         await syncNow();
         if (!params.authUnavailable && (await seedPlanSync(ownerId))) await syncNow();
+        if (!params.authUnavailable && (await mergeDuplicateHabits(ownerId)) > 0) {
+          await useHabitStore.getState().load(ownerId);
+          await syncNow();
+        }
       } catch (error) {
         logger.error('Initial sync failed (non-fatal; local data intact)', {});
         void error;

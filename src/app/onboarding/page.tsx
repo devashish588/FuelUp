@@ -6,6 +6,8 @@ import { ArrowLeft } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Landing } from '@/components/landing/landing';
 import { Counter } from '@/components/motion/counter';
+import { NumberField } from '@/components/ui/number-field';
+import { ADULT_AGE } from '@/lib/calculations/energy';
 import { useProfileStore } from '@/stores/profile-store';
 import { useMetricsStore } from '@/stores/metrics-store';
 import { generateRecommendation } from '@/lib/services/recommendation-engine';
@@ -27,7 +29,9 @@ const PLAN: Record<GoalType, string> = {
   maintain: 'About what you burn, to keep your weight where it is.',
   custom: 'Your own target.',
 };
+const GOALS: [GoalType, string][] = [['cut', 'Lose fat'], ['recomp', 'Get fitter'], ['bulk', 'Gain muscle'], ['maintain', 'Stay as I am']];
 const STEPS = 4;
+const DRAFT = 'fuelup-setup';
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -35,39 +39,56 @@ export default function OnboardingPage() {
   const { user } = useUser();
   const [step, setStep] = useState(0);
   const [back, setBack] = useState(false);
-  const [f, setF] = useState({ name: '', born: '', gender: '' as '' | 'male' | 'female' | 'other', weight: '', height: '', fat: '', activity: '' as '' | ActivityLevel });
+  const [f, setF] = useState({ name: '', born: '', gender: '' as '' | 'male' | 'female' | 'other', weight: null as number | null, height: null as number | null, fat: null as number | null, activity: '' as '' | ActivityLevel, goal: '' as '' | GoalType });
   const [finishing, setFinishing] = useState(false);
   const set = (updates: Partial<typeof f>) => setF((x) => ({ ...x, ...updates }));
+
+  // A reload halfway picks up where it left off, in this tab only.
+  useEffect(() => {
+    const saved = sessionStorage.getItem(DRAFT);
+    if (!saved) return;
+    const timer = setTimeout(() => {
+      try {
+        const draft = JSON.parse(saved) as { f: typeof f; step: number };
+        setF((x) => ({ ...x, ...draft.f }));
+        setStep(Math.min(Math.max(draft.step, 0), STEPS));
+      } catch { sessionStorage.removeItem(DRAFT); }
+    });
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => { if (step > 0) sessionStorage.setItem(DRAFT, JSON.stringify({ f, step })); }, [f, step]);
 
   // Someone already set up (a new device after sign-in, or a stray link) goes to their day.
   useEffect(() => { if (gate === 'ready' && !finishing) router.replace('/dashboard'); }, [gate, finishing, router]);
 
   const age = f.born ? calculateAge(f.born) : 0;
-  const weight = parseFloat(f.weight), height = parseFloat(f.height);
+  const weight = f.weight ?? 0, height = f.height ?? 0;
+  const adult = age >= ADULT_AGE;
   const rec = weight > 0 && height > 0 && f.gender && f.activity && age > 0
-    ? generateRecommendation({ weight_kg: weight, height_cm: height, body_fat_percentage: parseFloat(f.fat) || null, age, gender: f.gender, activity_level: f.activity })
+    ? generateRecommendation({ weight_kg: weight, height_cm: height, body_fat_percentage: f.fat, age, gender: f.gender, activity_level: f.activity }, (adult && f.goal) || undefined)
     : null;
   const problem = [
     null,
     !f.gender ? 'Choose one to continue' : !f.born ? 'Add your date of birth' : age < 13 || age > 110 ? 'FuelUp is for people aged 13 and over' : null,
-    !(height >= 90 && height <= 260) ? 'Add your height in centimetres' : !(weight >= 25 && weight <= 400) ? 'Add your weight in kilograms' : null,
+    !(height >= 90 && height <= 260) ? 'Add your height in centimetres' : !(weight >= 25 && weight <= 400) ? 'Add your weight in kilograms' : f.fat !== null && (f.fat < 3 || f.fat > 70) ? 'Body fat is between 3 and 70%' : null,
     !f.activity ? 'Choose the closest match' : null,
     null,
   ][step];
 
   const go = (to: number) => { setBack(to < step); setStep(to); window.scrollTo(0, 0); };
-  const finish = (goal?: GoalType) => {
+  const finish = () => {
     if (!rec || !f.gender || !f.activity) return;
     setFinishing(true);
     const now = new Date().toISOString();
     const profile: Profile = {
       id: generateId(), full_name: f.name.trim() || user?.fullName || '', email: user?.primaryEmailAddress?.emailAddress ?? '',
-      date_of_birth: f.born, gender: f.gender, activity_level: f.activity, goal: goal ?? rec.goal, unit_system: 'metric',
+      date_of_birth: f.born, gender: f.gender, activity_level: f.activity, goal: rec.goal, height_cm: height, unit_system: 'metric',
       daily_calorie_target: rec.daily_calories, protein_target_g: rec.protein_g, carbs_target_g: rec.carbs_g, fat_target_g: rec.fat_g,
       target_rate_kg_per_week: null, target_source: 'initial', created_at: now, updated_at: now,
     };
     useProfileStore.getState().completeOnboarding(profile);
-    useMetricsStore.getState().addMetric({ user_id: '', date: toDateString(), weight_kg: weight, height_cm: height, bmi: calculateBMI(weight, height), body_fat_percentage: parseFloat(f.fat) || null, waist_cm: null, chest_cm: null, arms_cm: null, thighs_cm: null, notes: '' });
+    useMetricsStore.getState().addMetric({ user_id: '', date: toDateString(), weight_kg: weight, height_cm: height, bmi: calculateBMI(weight, height), body_fat_percentage: f.fat, waist_cm: null, chest_cm: null, arms_cm: null, thighs_cm: null, notes: '' });
+    sessionStorage.removeItem(DRAFT);
     router.replace('/dashboard');
   };
 
@@ -86,19 +107,19 @@ export default function OnboardingPage() {
             {step === 1 && (
               <div className="grid gap-6">
                 <h1 className="title text-[34px]">About you</h1>
-                <label className="grid gap-1 font-medium">First name, if you like<input className="field" autoComplete="given-name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+                <label className="grid gap-1 font-medium">First name, if you like<input className="field" autoComplete="given-name" maxLength={80} value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
                 <label className="grid gap-1 font-medium">Date of birth<input type="date" className="field" autoComplete="bday" max={toDateString()} value={f.born} onChange={(e) => set({ born: e.target.value })} /></label>
-                <fieldset><legend className="font-medium">Sex</legend><p className="mb-2 text-[14px] text-ink-2">Only used in the calorie formula.</p><div className="grid grid-cols-3 gap-2">{(['female', 'male', 'other'] as const).map((g) => <button key={g} type="button" aria-pressed={f.gender === g} className="chip justify-center capitalize" onClick={() => set({ gender: g })}>{g}</button>)}</div></fieldset>
+                <fieldset><legend className="font-medium">Sex</legend><p className="mb-2 text-[0.875rem] text-ink-2">Only used in the calorie formula.</p><div className="grid grid-cols-3 gap-2">{(['female', 'male', 'other'] as const).map((g) => <button key={g} type="button" aria-pressed={f.gender === g} className="chip justify-center capitalize" onClick={() => set({ gender: g })}>{g}</button>)}</div></fieldset>
               </div>
             )}
             {step === 2 && (
               <div className="grid gap-6">
                 <h1 className="title text-[34px]">Your size</h1>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1 font-medium">Height, cm<input type="number" inputMode="numeric" className="field num h-16 text-[30px]" placeholder="170" value={f.height} onChange={(e) => set({ height: e.target.value })} /></label>
-                  <label className="grid gap-1 font-medium">Weight, kg<input type="number" inputMode="decimal" step="0.1" className="field num h-16 text-[30px]" placeholder="70" value={f.weight} onChange={(e) => set({ weight: e.target.value })} /></label>
+                  <label className="grid gap-1 font-medium">Height, cm<NumberField className="field num h-16 text-[1.875rem]" placeholder="170" value={f.height} onValue={(height) => set({ height })} /></label>
+                  <label className="grid gap-1 font-medium">Weight, kg<NumberField className="field num h-16 text-[1.875rem]" placeholder="70" value={f.weight} onValue={(weight) => set({ weight })} /></label>
                 </div>
-                <label className="grid gap-1 font-medium">Body fat %, if you know it<input type="number" inputMode="decimal" step="0.1" min={3} max={70} className="field" value={f.fat} onChange={(e) => set({ fat: e.target.value })} /></label>
+                <label className="grid gap-1 font-medium">Body fat %, if you know it<NumberField className="field" value={f.fat} onValue={(fat) => set({ fat })} /></label>
               </div>
             )}
             {step === 3 && (
@@ -107,7 +128,7 @@ export default function OnboardingPage() {
                 <div className="ledger border-y border-line" role="radiogroup" aria-label="Activity">
                   {ACTIVITY.map(([value, label, hint]) => (
                     <button key={value} type="button" role="radio" aria-checked={f.activity === value} onClick={() => set({ activity: value })} className="ledger-row min-h-[68px]">
-                      <span className="flex-1"><span className="block text-[17px] font-semibold">{label}</span><span className="text-[15px] text-ink-2">{hint}</span></span>
+                      <span className="flex-1"><span className="block text-[1.0625rem] font-semibold">{label}</span><span className="text-[0.9375rem] text-ink-2">{hint}</span></span>
                       <span aria-hidden className={`grid h-7 w-7 place-items-center rounded-full border-2 ${f.activity === value ? 'border-ink' : 'border-line'}`}>{f.activity === value && <span className="stamp h-3.5 w-3.5 rounded-full bg-ink" />}</span>
                     </button>
                   ))}
@@ -117,15 +138,16 @@ export default function OnboardingPage() {
             {step === 4 && rec && (
               <div>
                 <h1 className="title text-[34px]">Your daily fuel</h1>
-                <p className="mt-7"><Counter value={rec.daily_calories} from={0} className="text-[104px]" label={`${rec.daily_calories} kilocalories a day`} /></p>
-                <p className="title text-[22px]">kcal a day</p>
-                <dl className="mt-7 grid grid-cols-3 gap-4 border-y border-line py-4">{([['Protein', rec.protein_g], ['Carbs', rec.carbs_g], ['Fat', rec.fat_g]] as const).map(([label, grams]) => <div key={label}><dt className="text-[15px] text-ink-2">{label}</dt><dd><Counter value={grams} from={0} className="text-[28px]" /> g</dd></div>)}</dl>
-                <p className="mt-5 max-w-[46ch]">{PLAN[rec.goal]}</p>
-                <p className="mt-3 max-w-[46ch] text-[15px] text-ink-2">This is an estimate, not medical advice. FuelUp corrects it from your own food and weight after about two weeks, and you can change it any time.</p>
+                {adult && <div role="radiogroup" aria-label="Goal" className="mt-4 grid grid-cols-2 gap-2">{GOALS.map(([goal, label]) => <button key={goal} type="button" role="radio" aria-checked={rec.goal === goal} className="chip justify-center" onClick={() => set({ goal })}>{label}</button>)}</div>}
+                <p className="mt-6"><Counter value={rec.daily_calories} from={0} className="text-[min(96px,27vw)]" label={`${rec.daily_calories} kilocalories a day`} /></p>
+                <p className="title text-[1.375rem]">kcal a day</p>
+                <dl className="mt-7 grid grid-cols-3 gap-4 border-y border-line py-4">{([['Protein', rec.protein_g], ['Carbs', rec.carbs_g], ['Fat', rec.fat_g]] as const).map(([label, grams]) => <div key={label}><dt className="text-[0.9375rem] text-ink-2">{label}</dt><dd><Counter value={grams} from={0} className="text-[1.75rem]" /> g</dd></div>)}</dl>
+                <p className="mt-5 max-w-[46ch]">{adult ? (rec.goal === 'cut' && rec.bmi < 18.5 ? 'Your weight is already low for your height, so this doesn’t take you below what you burn.' : PLAN[rec.goal]) : 'What your body uses while you’re growing. FuelUp doesn’t set a deficit for anyone under 18.'}</p>
+                <p className="mt-3 max-w-[46ch] text-[0.9375rem] text-ink-2">This is an estimate, not medical advice. FuelUp corrects it from your own food and weight after about two weeks, and you can change it any time.</p>
               </div>
             )}
           </div>
-          {problem && <p className="mt-6 text-center text-[15px] text-ink-2" role="status">{problem}</p>}
+          {problem && <p className="mt-6 text-center text-[0.9375rem] text-ink-2" role="status">{problem}</p>}
           <button type="submit" className="btn mt-3" disabled={!!problem || (step === STEPS && !rec)}>{step < STEPS ? 'Continue' : 'Start today'}</button>
         </motion.form>
       </AnimatePresence>

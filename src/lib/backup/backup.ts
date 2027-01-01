@@ -3,16 +3,20 @@
 // Versioned JSON envelope of raw user facts. Export strips identity
 // (ownerId/user_id); restore re-attaches rows to the CURRENT owner inside
 // one Dexie transaction after full validation — never partial, never
-// cross-owner. Backups never leave the browser (download/upload only),
-// never touch the server, AI, outbox, or sync cursors.
+// cross-owner. The file itself never leaves the browser;
+// never touch AI. When signed in, a restore also uploads, so devices agree.
 // =============================================
 import type { FuelUpLocalDb } from '@/lib/db/local-db';
 import { APP_VERSION } from '@/config/app';
-import { repoContext, whereOwner, whereOwnerKeys } from '@/lib/repositories/base';
+import { omitOwner, repoContext, whereOwner, whereOwnerKeys } from '@/lib/repositories/base';
+import { weeklyPlanSyncId } from '@/lib/repositories/workout-repository';
+import { isDeviceOwner } from '@/lib/session/owner';
+import { collectOwnerRows, enqueueRows } from '@/lib/sync/enqueue-rows';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
   backupEnvelopeSchema,
+  repairBackup,
   type BackupData,
   type BackupEnvelope,
 } from '@/lib/validation/backup';
@@ -132,7 +136,7 @@ export async function buildBackupSnapshot(ownerId: string, db?: FuelUpLocalDb): 
     targetHistory: cast<'targetHistory'>(targetHistory.map((r) => strip(r))),
     weeklyPlan: weeklyPlanRow ? (strip(weeklyPlanRow) as unknown as BackupData['weeklyPlan']) : null,
   };
-  // Self-check: what we write must validate (guards export-side drift).
+  // What we write must be readable again: odd values are brought into range, never a reason to refuse.
   const envelope: BackupEnvelope = {
     format: BACKUP_FORMAT,
     version: BACKUP_FORMAT_VERSION,
@@ -140,8 +144,7 @@ export async function buildBackupSnapshot(ownerId: string, db?: FuelUpLocalDb): 
     appVersion: APP_VERSION,
     data,
   };
-  backupEnvelopeSchema.parse(envelope);
-  return envelope;
+  return repairBackup(envelope)?.envelope ?? envelope;
 }
 
 export function backupFileName(exportedAt: string): string {
@@ -188,7 +191,7 @@ export function previewBackup(envelope: BackupEnvelope): BackupPreview {
 }
 
 export type ParseBackupResult =
-  | { ok: true; envelope: BackupEnvelope }
+  | { ok: true; envelope: BackupEnvelope; /** Rows too damaged to read. */ dropped: number }
   | { ok: false; error: string };
 
 /** File → size → JSON → envelope → version. Pure apart from no I/O. */
@@ -212,11 +215,9 @@ export function parseBackupFile(text: string): ParseBackupResult {
       error: `Unsupported backup version ${String(envelope.version)}. This app restores version ${BACKUP_FORMAT_VERSION} backups.`,
     };
   }
-  const parsed = backupEnvelopeSchema.safeParse(json);
-  if (!parsed.success) {
-    return { ok: false, error: 'That backup failed validation and was not imported.' };
-  }
-  return { ok: true, envelope: parsed.data };
+  const repaired = repairBackup(json);
+  if (!repaired) return { ok: false, error: 'That backup is damaged and was not imported. Your data is unchanged.' };
+  return { ok: true, envelope: repaired.envelope, dropped: repaired.dropped };
 }
 
 export type RestoreProgress = (stage: string, done: number, total: number) => void;
@@ -233,8 +234,8 @@ export type BackupTableKey =
  * in ONE Dexie transaction (all-or-nothing), chunked with main-thread
  * yields for large tables. Outbox rows for the owner are cleared in the
  * same transaction so stale pre-restore mutations can never overwrite
- * restored data. The sync cursor is deliberately KEPT: restore is local;
- * normal incremental sync resumes afterward.
+ * restored data. For a signed-in owner the restored rows are queued for upload
+ * (and replaced ones for deletion), so the account matches the backup too.
  */
 export async function restoreBackup(
   ownerId: string,
@@ -287,6 +288,7 @@ export async function restoreBackup(
     step += 1;
     onProgress?.(stage, step, totalSteps);
   };
+  const replaced = isDeviceOwner(o) ? [] : await collectOwnerRows(o, d);
   await d.transaction('rw', txTables, async () => {
       // 1. Clear the owner's namespace (data tables + stale outbox).
       // Index-agnostic deletes: plain .where('ownerId') silently misses
@@ -347,6 +349,16 @@ export async function restoreBackup(
         report.weeklyPlan = 1;
       } else {
         report.weeklyPlan = 0;
+      }
+      if (!isDeviceOwner(o)) {
+        const restored = await collectOwnerRows(o, d);
+        const ids = new Set(restored.map((r) => `${r.entity}:${r.id}`));
+        const gone = replaced.filter((r) => !ids.has(`${r.entity}:${r.id}`)).map((r) => ({ entity: r.entity, id: r.id, operation: 'delete' as const, payload: { id: r.id } }));
+        const profile = await d.profiles.get(o);
+        const plan = await d.weeklyPlans.get(o);
+        if (profile) restored.push({ entity: 'profile', id: profile.id, payload: { ...omitOwner(profile) } });
+        if (plan) restored.push({ entity: 'weeklyPlan', id: weeklyPlanSyncId(o), payload: { id: weeklyPlanSyncId(o), days: plan.days, prs: plan.prs } });
+        await enqueueRows(o, [...gone, ...restored], d);
       }
       tick('Finalizing');
     }

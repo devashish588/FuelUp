@@ -24,5 +24,5 @@ export function calculateWorkoutVolume(
 
 export function calculateWorkoutDurationMinutes(startIso: string, endIso: string = new Date().toISOString()): number {
   const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
-  return Math.max(Math.round(ms / 60000), 0);
+  return Math.min(Math.max(Math.round(ms / 60000), 0), 24 * 60);
 }

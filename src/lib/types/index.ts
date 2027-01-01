@@ -10,6 +10,8 @@ export interface Profile {
   gender: 'male' | 'female' | 'other';
   activity_level: ActivityLevel;
   goal: GoalType;
+  /** Kept here so it survives deleting weigh-ins. */
+  height_cm?: number;
   unit_system: 'metric' | 'imperial';
   daily_calorie_target: number;
   protein_target_g: number;
@@ -239,6 +241,8 @@ export interface Workout {
   calories_burned: number | null;
   notes: string;
   exercises: WorkoutExercise[];
+  /** Set while a finished (or past) workout is being corrected. Never saved. */
+  editing?: boolean;
   created_at: string;
 }
 

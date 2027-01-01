@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Plus, Settings } from 'lucide-react';
+import { Plus, Repeat, Settings } from 'lucide-react';
 import { useLogger } from '@/stores/logger-store';
 import { cn } from '@/lib/utils';
 import { NAV } from './nav-items';
@@ -15,7 +15,7 @@ export function Sidebar() {
       <Wordmark className="px-2" />
       <button type="button" onClick={openMenu} className="btn mt-8"><Plus size={20} strokeWidth={2.6} /> Log</button>
       <nav aria-label="Main" className="mt-5 grid gap-1">
-        {[...NAV, { path: '/settings', label: 'Settings', Icon: Settings }].map(({ path, label, Icon }) => {
+        {[...NAV, { path: '/habits', label: 'Habits', Icon: Repeat }, { path: '/settings', label: 'Settings', Icon: Settings }].map(({ path, label, Icon }) => {
           const active = pathname.startsWith(path);
           return (
             <Link key={path} href={path} aria-current={active ? 'page' : undefined}

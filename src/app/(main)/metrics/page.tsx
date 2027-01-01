@@ -56,15 +56,15 @@ function MuscleMap() {
       <div className="relative">
         <BodyView load={shown} selected={selected} onSelect={setSelected} className="h-[min(74dvh,640px)] lg:rounded-[22px]" label="Your body, with the muscles you trained in the last 7 days lit up. Use the list of muscles to explore it." />
         <div className="pointer-events-none absolute inset-x-5 top-4 flex items-start justify-between text-on-brand">
-          <p className="max-w-[16ch] text-[15px] text-on-brand-2">{trained.length > 0 ? 'Last 7 days. Brighter means more sets.' : 'Train, and the muscles you use light up here.'}</p>
+          <p className="max-w-[16ch] text-[0.9375rem] text-on-brand-2">{trained.length > 0 ? 'Last 7 days. Brighter means more sets.' : 'Train, and the muscles you use light up here.'}</p>
         </div>
         <AnimatePresence>
           {selected && (
             <motion.div key="info" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-2xl bg-face p-4 text-on-brand lg:inset-x-auto lg:right-4 lg:w-96">
               <div className="min-w-0 flex-1" aria-live="polite">
-                <p className="heading text-[20px]">{MUSCLE_REGIONS[selected].label}</p>
-                <p className="text-[15px] text-on-brand-2"><Counter value={sets(selected)} decimals={Number.isInteger(sets(selected)) ? 0 : 1} className="text-[18px] text-on-brand" /> {sets(selected) === 1 ? 'set' : 'sets'} this week. {ago(loads[selected]?.lastDate ?? null)}.</p>
+                <p className="heading text-[1.25rem]">{MUSCLE_REGIONS[selected].label}</p>
+                <p className="text-[0.9375rem] text-on-brand-2"><Counter value={sets(selected)} decimals={Number.isInteger(sets(selected)) ? 0 : 1} className="text-[1.125rem] text-on-brand" /> {sets(selected) === 1 ? 'set' : 'sets'} this week. {ago(loads[selected]?.lastDate ?? null)}.</p>
               </div>
               <button type="button" className="min-h-11 shrink-0 rounded-lg px-2 font-bold text-hi" onClick={() => setPicking(true)}>Exercises</button>
               <button type="button" aria-label="Show whole body" className="btn-icon -mr-2 -ml-3 text-on-brand" onClick={() => setSelected(null)}><X size={20} /></button>
@@ -73,7 +73,7 @@ function MuscleMap() {
         </AnimatePresence>
       </div>
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-5 pb-1 lg:mt-0 lg:flex-wrap lg:content-start lg:px-0" role="group" aria-label="Muscles">
-        {ranked.map((id) => <button key={id} type="button" aria-pressed={selected === id} onClick={() => setSelected(selected === id ? null : id)} className="chip gap-2 px-3.5">{MUSCLE_REGIONS[id].label}{sets(id) > 0 && <span className="num text-[16px] opacity-75">{sets(id)}</span>}</button>)}
+        {ranked.map((id) => <button key={id} type="button" aria-pressed={selected === id} onClick={() => setSelected(selected === id ? null : id)} className="chip gap-2 px-3.5">{MUSCLE_REGIONS[id].label}{sets(id) > 0 && <span className="num text-[1rem] opacity-75">{sets(id)}</span>}</button>)}
       </div>
       <ExercisePicker key={selected} open={picking} onClose={() => setPicking(false)} region={selected} />
     </section>
@@ -111,11 +111,11 @@ function TargetCheck() {
       <Section title="Daily target">
         <p><Counter value={profile.daily_calorie_target} className="text-[52px]" /> <span className="text-ink-2">kcal a day</span></p>
         {manual ? <p className="mt-2 max-w-[52ch] text-ink-2">You set this yourself, so FuelUp leaves it alone.</p> : learning ? (
-          <p className="mt-2 max-w-[52ch] text-ink-2">A starting estimate from your height, weight and activity. Once you have about two weeks of food and weigh-ins, FuelUp works out what you actually burn{energy ? ` (${energy.validNutritionDays} days of food and ${energy.weightObservations} weigh-ins so far)` : ''}.</p>
+          <p className="mt-2 max-w-[52ch] text-ink-2">A starting estimate from your height, weight and activity. Once you have about two weeks of food and weigh-ins, FuelUp works out what you actually burn{energy ? ` (${energy.validNutritionDays} ${energy.validNutritionDays === 1 ? 'day' : 'days'} of food and ${energy.weightObservations} ${energy.weightObservations === 1 ? 'weigh-in' : 'weigh-ins'} so far)` : ''}.</p>
         ) : (
           <>
-            <p className="mt-2 max-w-[52ch]">You ate about <b className="num text-[18px]">{Math.round(energy.averageIntakeKcal).toLocaleString()}</b> kcal a day{energy.maintenance && <>, and your weight shows you burn about <b className="num text-[18px]">{energy.maintenance.estimate.toLocaleString()}</b></>}.</p>
-            {energy.explanation.reasons.length > 0 && <ul className="mt-3 grid max-w-[56ch] gap-1.5 text-[15px] text-ink-2">{energy.explanation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+            <p className="mt-2 max-w-[52ch]">You ate about <b className="num text-[1.125rem]">{Math.round(energy.averageIntakeKcal).toLocaleString()}</b> kcal a day{energy.maintenance && <>, and your weight shows you burn about <b className="num text-[1.125rem]">{energy.maintenance.estimate.toLocaleString()}</b></>}.</p>
+            {energy.explanation.reasons.length > 0 && <ul className="mt-3 grid max-w-[56ch] gap-1.5 text-[0.9375rem] text-ink-2">{energy.explanation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
           </>
         )}
         {ready && <button type="button" className="btn mt-4 w-full lg:w-auto" onClick={() => { const r = apply(); toast(r.ok ? `New target: ${r.target.toLocaleString()} kcal` : r.reason); }}>Change to {energy.steppedTarget!.toLocaleString()} kcal</button>}
@@ -134,8 +134,8 @@ function Records() {
         <ul className="ledger border-y border-line">
           {bests.slice(0, all ? undefined : 6).map((b) => (
             <li key={b.exerciseId} className="ledger-row">
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{exercises.find((e) => e.id === b.exerciseId)?.name ?? 'Exercise'}</span><span className="text-[14px] text-ink-2">{formatDate(b.date)}{b.weight > 0 && b.reps > 1 && `, about ${b.oneRepMax} kg for one rep`}</span></span>
-              <span className="num text-[20px]">{b.weight > 0 ? `${b.weight} kg × ${b.reps}` : `${b.reps} reps`}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{exercises.find((e) => e.id === b.exerciseId)?.name ?? 'Exercise'}</span><span className="text-[0.875rem] text-ink-2">{formatDate(b.date)}{b.weight > 0 && b.reps > 1 && `, about ${b.oneRepMax} kg for one rep`}</span></span>
+              <span className="num text-[1.25rem]">{b.weight > 0 ? `${b.weight} kg × ${b.reps}` : `${b.reps} reps`}</span>
             </li>
           ))}
         </ul>
@@ -159,14 +159,14 @@ function Measurements() {
     <div className="grid content-start gap-9">
       <Section title="Measurements">
         {rows.length === 0 ? <p className="text-ink-2">Add waist, chest, arms or thighs when you weigh in.</p> : (
-          <ul className="ledger border-y border-line">{rows.map((r) => <li key={r.label} className="ledger-row"><span className="flex-1 font-semibold">{r.label}</span>{r.change !== 0 && <span className="num text-[16px] text-ink-2">{r.change > 0 ? '+' : '−'}{Math.abs(r.change)}</span>}<span className="num text-[20px]">{r.now} {r.unit}</span></li>)}</ul>
+          <ul className="ledger border-y border-line">{rows.map((r) => <li key={r.label} className="ledger-row"><span className="flex-1 font-semibold">{r.label}</span>{r.change !== 0 && <span className="num text-[1rem] text-ink-2">{r.change > 0 ? '+' : '−'}{Math.abs(r.change)}</span>}<span className="num text-[1.25rem]">{r.now} {r.unit}</span></li>)}</ul>
         )}
       </Section>
       {metrics.length > 0 && (
         <details className="border-y border-line">
           <summary className="flex min-h-13 items-center font-semibold">All weigh-ins</summary>
           <ul className="ledger pb-2">{sorted.reverse().map((m) => (
-            <li key={m.id} className="ledger-row min-h-12 py-0"><span className="flex-1">{formatDate(m.date)}</span><span className="num text-[18px]">{m.weight_kg} kg</span>
+            <li key={m.id} className="ledger-row min-h-12 py-0"><span className="flex-1">{formatDate(m.date)}</span><span className="num text-[1.125rem]">{m.weight_kg} kg</span>
               <button type="button" className="btn-icon -mr-2.5 text-ink-2" aria-label={`Delete weigh-in from ${formatDate(m.date)}`} onClick={() => { removeMetric(m.id); toast('Weigh-in deleted', { label: 'Undo', run: () => addMetric(m) }); }}><Trash2 size={18} /></button></li>
           ))}</ul>
         </details>

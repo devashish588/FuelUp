@@ -39,7 +39,7 @@ export function WeightChart({ metrics }: { metrics: BodyMetric[] }) {
     <figure>
       <figcaption className="flex items-end justify-between gap-3">
         <p><Counter value={at === null ? trend?.weight_kg ?? day.weight_kg : day.weight_kg} decimals={1} className="text-[40px]" label={`${day.weight_kg} kilograms`} /> <span className="text-ink-2">kg {at === null ? 'trend' : formatDateShort(day.date)}</span></p>
-        {spanDays >= 6 && <p className="pb-1.5 text-[15px] text-ink-2">{weekly === 0 ? 'Holding steady' : `${weekly > 0 ? 'Up' : 'Down'} ${Math.abs(weekly)} kg a week`}</p>}
+        {spanDays >= 6 && <p className="pb-1.5 text-[0.9375rem] text-ink-2">{weekly === 0 ? 'Holding steady' : `${weekly > 0 ? 'Up' : 'Down'} ${Math.abs(weekly)} kg a week`}</p>}
       </figcaption>
       <div ref={box} className="touch-pan-y" role="slider" tabIndex={0} aria-label="Weigh-ins over time" aria-valuemin={0} aria-valuemax={days.length - 1} aria-valuenow={shown} aria-valuetext={`${formatDateShort(day.date)}: ${day.weight_kg} kilograms`}
         onKeyDown={(e) => { const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (by) { e.preventDefault(); setAt(Math.max(0, Math.min(days.length - 1, shown + by))); } }}

@@ -3,7 +3,29 @@ import { calculate1RM } from '@/lib/calculations/workout';
 import type { Exercise, ExerciseSet, Workout } from '@/lib/types';
 import { regionsForExercise, type MuscleRegionId } from './muscles';
 
-export const isWorkingSet = (s: ExerciseSet) => !s.is_warmup && (s.reps ?? 0) > 0;
+/** Something was done: reps, time or distance. */
+export const isFilled = (s: Pick<ExerciseSet, 'reps' | 'duration_seconds' | 'distance_km'>) => (s.reps ?? 0) > 0 || (s.duration_seconds ?? 0) > 0 || (s.distance_km ?? 0) > 0;
+export const isWorkingSet = (s: ExerciseSet) => !s.is_warmup && isFilled(s);
+
+/** What a set of this exercise is measured in. */
+export type Measure = 'load' | 'time' | 'cardio';
+export function measureOf(exercise: Pick<Exercise, 'name' | 'muscle_group'> | undefined): Measure {
+  if (!exercise) return 'load';
+  if (exercise.muscle_group === 'cardio') return 'cardio';
+  return /\b(plank|hold|dead hang|wall sit|l-sit)\b/i.test(exercise.name) ? 'time' : 'load';
+}
+
+export function clock(seconds: number): string {
+  const m = Math.floor(seconds / 60), s = Math.round(seconds % 60);
+  return m === 0 ? `${s} sec` : s === 0 ? `${m} min` : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/** One set in words: "60 × 8", "12", "45 sec", "25 min, 5.2 km". */
+export function setText(s: ExerciseSet): string {
+  const timed = [s.duration_seconds ? clock(s.duration_seconds) : null, s.distance_km ? `${s.distance_km} km` : null].filter(Boolean).join(', ');
+  if (timed) return timed;
+  return s.weight_kg ? `${s.weight_kg} × ${s.reps ?? 0}` : String(s.reps ?? 0);
+}
 
 export interface Best {
   exerciseId: string;
@@ -24,7 +46,7 @@ export function bestsFrom(workouts: Workout[]): Map<string, Best> {
   for (const w of [...workouts].sort((a, b) => a.start_time.localeCompare(b.start_time))) {
     for (const we of w.exercises) {
       for (const s of we.sets) {
-        if (!isWorkingSet(s)) continue;
+        if (!isWorkingSet(s) || !s.reps) continue;
         const set = { weight: s.weight_kg ?? 0, reps: s.reps! };
         const best = bests.get(we.exercise_id);
         const oneRepMax = Math.max(best?.oneRepMax ?? 0, calculate1RM(set.weight, set.reps));

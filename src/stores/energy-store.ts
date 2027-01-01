@@ -1,7 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import type { TargetHistory } from '@/lib/types';
-import { generateId } from '@/lib/utils';
+import { generateId, toDateString } from '@/lib/utils';
+import { heightOf } from '@/lib/calculations/targets';
 import { calculateMacroTargets } from '@/lib/calculations/nutrition';
 import { deriveEnergyState, type EnergyState } from '@/lib/calculations/analytics';
 import { listTargetHistory, saveTargetHistory } from '@/lib/repositories/target-history-repository';
@@ -84,7 +85,7 @@ export const useEnergyStore = create<EnergyStoreState>()((set, get) => ({
     const target = derived.steppedTarget;
     const previous = profile.daily_calorie_target;
     const latestWeight = useMetricsStore.getState().getLatestMetric()?.weight_kg ?? 70;
-    const macros = calculateMacroTargets(target, latestWeight, profile.goal);
+    const macros = calculateMacroTargets(target, latestWeight, profile.goal, heightOf(profile, useMetricsStore.getState().metrics));
     useProfileStore.getState().setProfile({
       daily_calorie_target: target,
       protein_target_g: macros.protein_g,
@@ -128,7 +129,7 @@ export const useEnergyStore = create<EnergyStoreState>()((set, get) => ({
     const entry: TargetHistory = {
       id: generateId(),
       user_id: ownerId,
-      date: now.split('T')[0],
+      date: toDateString(),
       previous_target: profile.daily_calorie_target,
       new_target: profile.daily_calorie_target,
       reason: `Target rate changed (${fmt(previousRate)} → ${fmt(newRate)}).`,

@@ -34,11 +34,11 @@ describe('mobile release guards', () => {
     expect(nav).toContain('safe-area-inset-bottom');
   });
 
-  it('every number input asks for a number keyboard', () => {
+  it('takes numbers through NumberField, which accepts a comma', () => {
     const files = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
-    const inputs = files.flatMap((f) => (src('src', f).match(/<input\b[^]*?\/>/g) ?? []).filter((tag) => tag.includes('type="number"')).map((tag) => ({ f, tag })));
-    expect(inputs.length).toBeGreaterThan(15);
-    expect(inputs.filter(({ tag }) => !tag.includes('inputMode')).map(({ f }) => f)).toEqual([]);
+    // Browsers drop the comma in type="number": 72,5 becomes 725.
+    expect(files.filter((f) => src('src', f).includes('type="number"'))).toEqual([]);
+    expect(src('src', 'components', 'ui', 'number-field.tsx')).toContain('inputMode');
   });
 
   it('keeps resets inside a cascade layer, where they cannot override utilities', () => {

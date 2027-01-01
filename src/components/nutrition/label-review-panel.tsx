@@ -1,4 +1,5 @@
 'use client';
+import { NumberField, parseDecimal } from '@/components/ui/number-field';
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { useCalorieStore } from '@/stores/calorie-store';
@@ -81,13 +82,13 @@ export function LabelReviewPanel({
         <div className="rounded-xl bg-panel border border-ink p-4 flex items-start gap-2">
           <Check className="w-5 h-5 text-ink shrink-0 mt-0.5" />
           <div>
-            <p className="text-[15px] font-bold text-ink">Saved “{savedName}” to My Foods.</p>
-            <p className="text-[15px] text-ink-2 mt-1">
+            <p className="text-[0.9375rem] font-bold text-ink">Saved “{savedName}” to My Foods.</p>
+            <p className="text-[0.9375rem] text-ink-2 mt-1">
               No meal was logged — find it in Search when you&apos;re ready to log a quantity.
             </p>
           </div>
         </div>
-        <button onClick={onReset} className="w-full py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold">
+        <button onClick={onReset} className="w-full py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[0.9375rem] font-bold">
           Scan another label
         </button>
       </div>
@@ -95,20 +96,20 @@ export function LabelReviewPanel({
   }
 
   const input = 'field';
-  const lab = 'text-[14px] font-bold text-ink-2';
+  const lab = 'text-[0.875rem] font-bold text-ink-2';
   return (
     <div className="space-y-3" aria-live="polite">
       <div className="flex items-center justify-between">
-        <h3 className="text-[14px] font-bold text-ink">Review Nutrition Label</h3>
-        <button onClick={onReset} className="text-[15px] text-ink-2 hover:text-ink flex items-center gap-1">
+        <h3 className="text-[0.875rem] font-bold text-ink">Review Nutrition Label</h3>
+        <button onClick={onReset} className="text-[0.9375rem] text-ink-2 hover:text-ink flex items-center gap-1">
           <X className="w-3.5 h-3.5" /> Start over
         </button>
       </div>
-      <p className="text-[14px] text-ink-2 leading-relaxed">
+      <p className="text-[0.875rem] text-ink-2 leading-relaxed">
         Review before saving — values come from the label photo and were not independently verified by FuelUp.
       </p>
       {initial.warnings.map((w) => (
-        <p key={w} className="text-[14px] text-ink leading-relaxed">
+        <p key={w} className="text-[0.875rem] text-ink leading-relaxed">
           • {w}
         </p>
       ))}
@@ -123,7 +124,7 @@ export function LabelReviewPanel({
       <div>
         <span className={lab} id="label-serving-group">Serving size</span>
         <div className="flex gap-2 mt-1" role="group" aria-labelledby="label-serving-group">
-          <input id="label-serving-qty" type="number" inputMode="decimal" value={servingQty} onChange={(e) => setServingQty(e.target.value)} placeholder="40" className={`${input} flex-1`} aria-label="Serving quantity" />
+          <NumberField id="label-serving-qty" value={parseDecimal(servingQty)} onValue={(n) => setServingQty(n === null ? '' : String(n))} placeholder="40" className={`${input} flex-1`} aria-label="Serving quantity" />
           <select value={servingUnit} onChange={(e) => setServingUnit(e.target.value as QuantityUnit)} className={`${input} w-[110px] shrink-0`} aria-label="Serving unit">
             {SERVING_UNITS.map((u) => (
               <option key={u} value={u}>{u}</option>
@@ -144,18 +145,18 @@ export function LabelReviewPanel({
       ).map(([id, labelText, value, setter, placeholder]) => (
         <div key={id}>
           <label htmlFor={id} className={lab}>{labelText}</label>
-          <input id={id} type="number" inputMode="decimal" value={value} onChange={(e) => setter(e.target.value)} placeholder={placeholder} className={`${input} mt-1`} />
+          <NumberField id={id} value={parseDecimal(value)} onValue={(n) => setter(n === null ? '' : String(n))} placeholder={placeholder} className={`${input} mt-1`} />
         </div>
       ))}
       {formError && (
         <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
-          <p className="text-[15px] text-ink">{formError}</p>
+          <p className="text-[0.9375rem] text-ink">{formError}</p>
         </div>
       )}
       <button onClick={save} className="w-full btn py-3 min-h-[48px]">
-        Save to My Foods
+        Save food
       </button>
-      <p className="text-[14px] text-ink-2">Saving creates a food — nothing is logged until you log it from Search.</p>
+      <p className="text-[0.875rem] text-ink-2">Saving creates a food — nothing is logged until you log it from Search.</p>
     </div>
   );
 }

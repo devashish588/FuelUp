@@ -12,6 +12,8 @@ model User {
   email               String             @unique
   name                String?
   gender              String?
+  heightCm            Float?             @map("height_cm")
+  unitSystem          String             @default("metric") @map("unit_system")
   dateOfBirth         DateTime?          @map("date_of_birth")
   activityLevel       String             @default("moderate") @map("activity_level")
   goal                String             @default("recomp")
@@ -67,7 +69,6 @@ model FoodItem {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
   user               User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  foodLogs           FoodLog[]
 
   @@index([userId])
   @@index([barcode])
@@ -78,6 +79,7 @@ model FoodItem {
 model FoodLog {
   id           String   @id @default(cuid())
   userId       String   @map("user_id")
+  /// Not a relation: built-in foods have no row, and a log outlives its food.
   foodItemId   String   @map("food_item_id")
   date         String
   mealType     String   @map("meal_type")
@@ -96,7 +98,6 @@ model FoodLog {
   isEstimated  Boolean  @default(false) @map("is_estimated")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
-  foodItem     FoodItem @relation(fields: [foodItemId], references: [id], onDelete: Cascade)
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
@@ -136,7 +137,6 @@ model Exercise {
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
   user             User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workoutExercises WorkoutExercise[]
 
   @@index([userId])
   @@index([userId, updatedAt])
@@ -146,12 +146,12 @@ model Exercise {
 model WorkoutExercise {
   id         String        @id @default(cuid())
   workoutId  String        @map("workout_id")
+  /// Not a relation: built-in exercises have no row.
   exerciseId String        @map("exercise_id")
   sortOrder  Int           @default(0) @map("sort_order")
   notes      String?
   createdAt  DateTime      @default(now()) @map("created_at")
   sets       ExerciseSet[]
-  exercise   Exercise      @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   workout    Workout       @relation(fields: [workoutId], references: [id], onDelete: Cascade)
 
   @@index([workoutId])
@@ -168,6 +168,7 @@ model ExerciseSet {
   distanceMeters    Float?          @map("distance_meters")
   isWarmup          Boolean         @default(false) @map("is_warmup")
   rpe               Int?            @map("rpe")
+  isPr              Boolean         @default(false) @map("is_pr")
   createdAt         DateTime        @default(now()) @map("created_at")
   workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
 
@@ -230,6 +231,8 @@ model Habit {
   unit        String     @default("times")
   frequency   String     @default("daily")
   isActive    Boolean    @default(true) @map("is_active")
+  isDefault   Boolean    @default(false) @map("is_default")
+  sortOrder   Int        @default(0) @map("sort_order")
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
   logs        HabitLog[]

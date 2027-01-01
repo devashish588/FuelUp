@@ -29,7 +29,8 @@ const backupProfileSchema = z.object({
   activity_level: z.string().max(32),
   goal: z.enum(['cut', 'bulk', 'recomp', 'maintain', 'custom']),
   unit_system: z.enum(['metric', 'imperial']),
-  daily_calorie_target: z.number().int().min(800).max(15000),
+  height_cm: z.number().finite().min(0).max(300).optional(),
+  daily_calorie_target: z.number().int().min(0).max(15000),
   protein_target_g: z.number().int().min(0).max(1000),
   carbs_target_g: z.number().int().min(0).max(2000),
   fat_target_g: z.number().int().min(0).max(1000),
@@ -177,7 +178,7 @@ const backupBodyMetricSchema = z.object({
   id: idString,
   date: dateString,
   weight_kg: finiteNumber.min(20).max(500),
-  height_cm: finiteNumber.min(50).max(300),
+  height_cm: finiteNumber.min(0).max(300),
   body_fat_percentage: z.number().min(0).max(100).nullable().optional(),
   bmi: finiteNumber.min(5).max(100).nullable().optional(),
   waist_cm: finiteNumber.min(0).max(300).nullable().optional(),
@@ -216,8 +217,8 @@ const backupHabitLogSchema = z.object({
 const backupTargetHistorySchema = z.object({
   id: idString,
   date: dateString,
-  previous_target: z.number().int().min(800).max(15000),
-  new_target: z.number().int().min(800).max(15000),
+  previous_target: z.number().int().min(0).max(15000),
+  new_target: z.number().int().min(0).max(15000),
   reason: z.string().max(1000),
   maintenance_estimate: z.number().int().min(0).max(15000).nullable().optional(),
   valid_days: z.number().int().min(0).max(366).nullable().optional(),
@@ -265,3 +266,37 @@ export const backupEnvelopeSchema = z.object({
 
 export type BackupEnvelope = z.infer<typeof backupEnvelopeSchema>;
 export type BackupData = z.infer<typeof backupDataSchema>;
+
+/**
+ * Bring out-of-range values back in range instead of refusing the whole backup, and
+ * leave out rows that still can't be read. Returns null only if the envelope itself is wrong.
+ */
+export function repairBackup(input: unknown): { envelope: BackupEnvelope; dropped: number } | null {
+  const draft = structuredClone(input) as Record<string, unknown>;
+  const dropped = new Set<string>();
+  for (let pass = 0; pass < 6; pass++) {
+    const parsed = backupEnvelopeSchema.safeParse(draft);
+    if (parsed.success) return { envelope: parsed.data, dropped: dropped.size };
+    const remove: { rows: unknown[]; index: number }[] = [];
+    for (const issue of parsed.error.issues) {
+      const path = issue.path as (string | number)[];
+      if (path[0] !== 'data' || path.length < 2) return null;
+      const parent = path.slice(0, -1).reduce<unknown>((at, key) => (at as Record<string | number, unknown> | undefined)?.[key], draft) as Record<string | number, unknown> | undefined;
+      const key = path[path.length - 1];
+      const value = parent?.[key];
+      const limit = issue.code === 'too_big' ? Number(issue.maximum) : issue.code === 'too_small' ? Number(issue.minimum) : null;
+      if (parent && typeof value === 'number' && limit !== null) parent[key] = limit;
+      else if (parent && typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value)) parent[key] = Math.round(value);
+      else if (parent && typeof value === 'string' && issue.code === 'too_big') parent[key] = value.slice(0, limit!);
+      else if (parent && typeof value === 'string' && issue.code === 'too_small') parent[key] = 'Untitled';
+      else {
+        const rows = (draft.data as Record<string, unknown>)[path[1]];
+        if (Array.isArray(rows) && typeof path[2] === 'number') {
+          if (!remove.some((r) => r.rows === rows && r.index === path[2])) remove.push({ rows, index: path[2] as number });
+        } else return null;
+      }
+    }
+    for (const { rows, index } of remove.sort((a, b) => b.index - a.index)) { rows.splice(index, 1); dropped.add(`${pass}:${dropped.size}`); }
+  }
+  return null;
+}

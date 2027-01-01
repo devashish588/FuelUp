@@ -36,6 +36,17 @@ export function calculateTDEE(input: EnergyInput): number {
 // point for goal-aware calculations.
 export type { GoalType };
 
+/** Below this age FuelUp never sets a calorie deficit or surplus: growth comes first. */
+export const ADULT_AGE = 18;
+
+/** Calories added or removed for a goal someone picks themselves. */
+export function adjustmentForGoal(goal: GoalType, input: { gender: 'male' | 'female' | 'other'; age: number; bmi: number }): number {
+  if (input.age < ADULT_AGE) return 0;
+  if (goal === 'cut') return input.bmi < 18.5 ? 0 : input.gender === 'male' ? -500 : -400;
+  if (goal === 'bulk') return input.gender === 'male' ? 300 : 250;
+  return 0;
+}
+
 export function resolveGoalAdjustment(input: {
   gender: 'male' | 'female' | 'other';
   body_fat_percentage: number | null;
@@ -86,7 +97,7 @@ export function resolveGoalAdjustment(input: {
       reason: `BMI (${bmi}) suggests cutting for health improvement.`,
       calorieAdjustment: -500,
     };
-  if (bmi < 20)
+  if (bmi < 18.5)
     return {
       goal: 'bulk',
       reason: `BMI (${bmi}) suggests lean bulking to gain healthy weight.`,

@@ -173,7 +173,7 @@ describe('validateYield', () => {
 describe('materializeRecipeFoodItem', () => {
   it('emits a per-100 FoodItem sharing the recipe id', () => {
     const item = materializeRecipeFoodItem(
-      { id: 'r-1', name: 'Chicken Curry', category: 'curry', preparation: 'curry', serving_description: '1 bowl ≈ 190 g', is_estimated: true, created_at: '2026-01-01T00:00:00.000Z' },
+      { id: 'r-1', name: 'Chicken Curry', category: 'curry', preparation: 'curry', serving_quantity: 190, serving_description: '1 bowl ≈ 190 g', is_estimated: true, created_at: '2026-01-01T00:00:00.000Z' },
       { calories: 168.4, protein_g: 13.2, carbs_g: 10, fat_g: 8, fiber_g: 1, sugar_g: 0.5, sodium_mg: 100 },
       'g'
     );
@@ -186,6 +186,7 @@ describe('materializeRecipeFoodItem', () => {
       source_id: 'r-1',
       is_custom: true,
       is_estimated: true,
+      count_weight_g: 190,
     });
     expect(item.calories_per_serving).toBeCloseTo(168.4);
   });

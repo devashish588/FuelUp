@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { Sparkles, Camera, ScanLine } from 'lucide-react';
+import Link from 'next/link';
+import { useAuth } from '@/lib/auth/client';
+import { PenLine, Camera, ScanLine } from 'lucide-react';
 import { useCalorieStore } from '@/stores/calorie-store';
 import { isAiOnline, requestFoodParse, type AiClientError } from '@/lib/ai/client';
 import { resolveFoodCandidates, type ResolvedFoodItem } from '@/lib/ai/resolve';
@@ -11,14 +13,15 @@ import { LabelScanPanel } from './label-scan-panel';
 
 type AiMode = 'describe' | 'meal' | 'label';
 
-const MODES: { key: AiMode; label: string; icon: typeof Sparkles }[] = [
-  { key: 'describe', label: 'Describe', icon: Sparkles },
-  { key: 'meal', label: 'Scan Meal', icon: Camera },
-  { key: 'label', label: 'Scan Label', icon: ScanLine },
+const MODES: { key: AiMode; label: string; icon: typeof PenLine }[] = [
+  { key: 'describe', label: 'Describe', icon: PenLine },
+  { key: 'meal', label: 'Photo', icon: Camera },
+  { key: 'label', label: 'Label', icon: ScanLine },
 ];
 
 export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () => void }) {
   const foodItems = useCalorieStore((s) => s.foodItems);
+  const { isLoaded, isSignedIn } = useAuth();
   const [mode, setMode] = useState<AiMode>('describe');
   const [text, setText] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -47,21 +50,21 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
     try {
       const result = await requestFoodParse(value);
       if (result.items.length === 0 || result.clarificationRequired) {
-        setError({ message: "Couldn't understand that meal. You can edit it manually.", retryable: true });
+        setError({ message: "Couldn't understand that meal. Try naming the foods and amounts.", retryable: true });
         return;
       }
       setMatching(true);
       // Resolution is local + synchronous; the state flip keeps the
-      // "Matching foods…" indicator honest on slow devices.
+      // "Finding the foods…" indicator honest on slow devices.
       await new Promise((resolve) => setTimeout(resolve, 0));
       const resolved = resolveFoodCandidates(result.items, foodItems);
       const hint = resolved.find((r) => r.mealHint)?.mealHint;
       setMeal(hint ?? 'lunch');
       setItems(resolved);
-      setNotice(`Found ${resolved.length} item${resolved.length === 1 ? '' : 's'} — review before adding.`);
+      setNotice(`Found ${resolved.length} item${resolved.length === 1 ? '' : 's'}. Check them before adding.`);
     } catch (e) {
       const err = e as AiClientError;
-      setError({ message: err.message ?? 'AI unavailable — use manual logging.', retryable: err.retryable !== false });
+      setError({ message: err.message ?? 'That isn’t working right now. Search for the food instead.', retryable: err.retryable !== false });
     } finally {
       setParsing(false);
       setMatching(false);
@@ -74,6 +77,15 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
     setNotice(null);
     setText('');
   };
+
+  if (isLoaded && !isSignedIn) {
+    return (
+      <div className="grid justify-items-start gap-4">
+        <p>Photos and descriptions are read by an AI service, so this part needs an account. Everything else in FuelUp works without one.</p>
+        <div className="flex gap-2"><Link href="/sign-up" className="btn">Create account</Link><Link href="/sign-in" className="btn-quiet min-h-13">Sign in</Link></div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -98,7 +110,7 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
         <LabelScanPanel />
       ) : items === null ? (
         <div className="space-y-3">
-          <label htmlFor="ai-meal-text" className="text-[14px] font-bold text-ink-2">
+          <label htmlFor="ai-meal-text" className="text-[0.9375rem] font-medium">
             Describe your meal
           </label>
           <textarea
@@ -112,25 +124,24 @@ export function AiFoodLogger({ date, onLogged }: { date: string; onLogged: () =>
             className="field resize-none"
             aria-describedby="ai-hint"
           />
-          <p id="ai-hint" className="text-[14px] text-ink-2">
+          <p id="ai-hint" className="text-[0.875rem] text-ink-2">
             You check every item before it&apos;s added. Calories come from FuelUp&apos;s food list.
           </p>
           {offline ? (
-            <p role="status" className="text-[15px] text-ink">
-              You&apos;re offline. Manual food logging is available.
+            <p role="status" className="text-[0.9375rem] text-ink">
+              You&apos;re offline. Searching for foods still works.
             </p>
           ) : (
             <button onClick={parse} disabled={parsing || text.trim().length === 0} className="w-full btn py-3 min-h-[48px] flex items-center justify-center gap-2">
-              <Sparkles className="w-4 h-4" />
-              {parsing ? 'Understanding your meal…' : 'Find the foods'}
+              {parsing ? 'Reading…' : 'Find the foods'}
             </button>
           )}
           <div aria-live="polite">
-            {matching && <p className="text-[15px] text-ink-2">Matching foods…</p>}
+            {matching && <p className="text-[0.9375rem] text-ink-2">Finding the foods…</p>}
             {error && (
               <div role="alert" className="rounded-xl bg-panel border border-ink p-3">
-                <p className="text-[15px] text-ink">{error.message}</p>
-                <button onClick={parse} className="mt-2 text-[15px] font-bold text-ink underline">
+                <p className="text-[0.9375rem] text-ink">{error.message}</p>
+                <button onClick={parse} className="mt-2 text-[0.9375rem] font-bold text-ink underline">
                   Try again
                 </button>
               </div>

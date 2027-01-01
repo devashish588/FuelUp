@@ -48,7 +48,7 @@ export function ExercisePicker({ open, onClose, onAdd, added, region: startRegio
               return (
                 <li key={e.id} className="flex items-center">
                   <button type="button" onClick={() => setDetail(e)} className="ledger-row min-w-0 flex-1">
-                    <span className="min-w-0"><span className="block truncate font-semibold">{e.name}</span><span className="text-[14px] text-ink-2">{MUSCLE_GROUPS.find((g) => g.value === e.muscle_group)?.label}, {EQUIPMENT_LABELS[resolveEquipmentTags(e)[0]].toLowerCase()}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-semibold">{e.name}</span><span className="text-[0.875rem] text-ink-2">{MUSCLE_GROUPS.find((g) => g.value === e.muscle_group)?.label}, {EQUIPMENT_LABELS[resolveEquipmentTags(e)[0]].toLowerCase()}</span></span>
                   </button>
                   {onAdd && <button type="button" disabled={has} onClick={() => onAdd(e)} aria-label={has ? `${e.name} added` : `Add ${e.name}`} className="btn-icon -mr-2.5">{has ? <Check size={22} className="stamp" /> : <Plus size={22} />}</button>}
                 </li>
@@ -69,9 +69,9 @@ function NewExercise({ name: initial, onSave }: { name: string; onSave: (name: s
   const [gear, setGear] = useState<EquipmentTag>('dumbbell');
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim(), group, gear); }}>
-      <label className="grid gap-1 text-[15px] font-medium">Name<input className="field" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
-      <label className="grid gap-1 text-[15px] font-medium">Main muscle<select className="field" value={group} onChange={(e) => setGroup(e.target.value as MuscleGroup)}>{MUSCLE_GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}</select></label>
-      <label className="grid gap-1 text-[15px] font-medium">Equipment<select className="field" value={gear} onChange={(e) => setGear(e.target.value as EquipmentTag)}>{EQUIPMENT_TAGS.map((t) => <option key={t} value={t}>{EQUIPMENT_LABELS[t]}</option>)}</select></label>
+      <label className="grid gap-1 text-[0.9375rem] font-medium">Name<input className="field" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      <label className="grid gap-1 text-[0.9375rem] font-medium">Main muscle<select className="field" value={group} onChange={(e) => setGroup(e.target.value as MuscleGroup)}>{MUSCLE_GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}</select></label>
+      <label className="grid gap-1 text-[0.9375rem] font-medium">Equipment<select className="field" value={gear} onChange={(e) => setGear(e.target.value as EquipmentTag)}>{EQUIPMENT_TAGS.map((t) => <option key={t} value={t}>{EQUIPMENT_LABELS[t]}</option>)}</select></label>
       <button type="submit" className="btn" disabled={!name.trim()}>Save exercise</button>
     </form>
   );
@@ -93,14 +93,14 @@ function ExerciseDetail({ exercise }: { exercise: Exercise }) {
       </div>
       {best && (
         <dl className="grid grid-cols-2 gap-4 border-y border-line py-4">
-          <div><dt className="text-[14px] text-ink-2">Best set, {formatDateShort(best.date)}</dt><dd className="num text-[22px]">{show(best.weight, best.reps)}</dd></div>
-          <div><dt className="text-[14px] text-ink-2">Last time</dt><dd className="num text-[22px]">{show(last[0]?.weight_kg ?? null, last[0]?.reps ?? null)}</dd></div>
+          <div><dt className="text-[0.875rem] text-ink-2">Best set, {formatDateShort(best.date)}</dt><dd className="num text-[1.375rem]">{show(best.weight, best.reps)}</dd></div>
+          <div><dt className="text-[0.875rem] text-ink-2">Last time</dt><dd className="num text-[1.375rem]">{show(last[0]?.weight_kg ?? null, last[0]?.reps ?? null)}</dd></div>
         </dl>
       )}
       {sections.instructions.length > 0 && (
-        <section><h3 className="heading mb-3 text-[18px]">How to do it</h3><ol className="grid gap-3">{sections.instructions.map((step, i) => <li key={i} className="flex gap-3"><span className="num w-5 shrink-0 text-[18px] text-ink-2">{i + 1}</span><span className="max-w-[60ch]">{step}</span></li>)}</ol></section>
+        <section><h3 className="heading mb-3 text-[1.125rem]">How to do it</h3><ol className="grid gap-3">{sections.instructions.map((step, i) => <li key={i} className="flex gap-3"><span className="num w-5 shrink-0 text-[1.125rem] text-ink-2">{i + 1}</span><span className="max-w-[60ch]">{step}</span></li>)}</ol></section>
       )}
-      {sections.cues.length > 0 && <section><h3 className="heading mb-2 text-[18px]">Keep in mind</h3><ul className="grid gap-2">{sections.cues.map((cue, i) => <li key={i} className="max-w-[60ch]">{cue}</li>)}</ul></section>}
+      {sections.cues.length > 0 && <section><h3 className="heading mb-2 text-[1.125rem]">Keep in mind</h3><ul className="grid gap-2">{sections.cues.map((cue, i) => <li key={i} className="max-w-[60ch]">{cue}</li>)}</ul></section>}
     </div>
   );
 }

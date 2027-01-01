@@ -117,7 +117,7 @@ describe('applyPushEvents', () => {
     expect(db.habit.rows.has('h-1')).toBe(true);
   });
 
-  it('provisions shared stubs for seed food references (FK stays valid)', async () => {
+  it('logs a built-in food without creating a row other users could see or delete', async () => {
     const log: SyncPushEvent = {
       mutationId: 'm-log',
       entity: 'foodLog',
@@ -130,7 +130,7 @@ describe('applyPushEvents', () => {
       },
     };
     expect((await applyPushEvents(USER_A, [log], prisma))[0].status).toBe('ok');
-    expect(db.foodItem.rows.get('food-0')).toMatchObject({ userId: null, name: 'Oats' });
+    expect(db.foodItem.rows.size).toBe(0);
     expect(db.foodLog.rows.get('fl-1')).toMatchObject({ userId: USER_A, foodItemId: 'food-0' });
   });
 
@@ -154,7 +154,7 @@ describe('applyPushEvents', () => {
     expect(db.workout.rows.get('w-1')).toMatchObject({ userId: USER_A });
     expect(db.workoutExercise.rows.get('we-1')).toMatchObject({ workoutId: 'w-1' });
     expect(db.exerciseSet.rows.get('s-1')).toMatchObject({ weightKg: 60 });
-    expect(db.exercise.rows.get('ex-9')).toMatchObject({ userId: null, name: 'Bench' });
+    expect(db.exercise.rows.size).toBe(0);
     // Replay → duplicate, no second graph.
     expect((await applyPushEvents(USER_A, [graph], prisma))[0].status).toBe('duplicate');
     expect(db.workout.rows.size).toBe(1);

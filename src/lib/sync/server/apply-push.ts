@@ -60,7 +60,9 @@ export async function applyPushEvents(
   events: SyncPushEvent[],
   db: PrismaClient = realDb as PrismaClient
 ): Promise<SyncEventResult[]> {
-  const ordered = [...events].sort((a, b) => ENTITY_PRIORITY[a.entity] - ENTITY_PRIORITY[b.entity]);
+  // Deletes go last: removing a habit or recipe takes whatever still points at it along.
+  const order = (e: SyncPushEvent) => ENTITY_PRIORITY[e.entity] + (e.operation === 'delete' ? 10 : 0);
+  const ordered = [...events].sort((a, b) => order(a) - order(b));
   const results: SyncEventResult[] = [];
   for (const event of ordered) {
     try {
@@ -89,6 +91,8 @@ async function applyOneEvent(db: PrismaClient, userId: string, event: SyncPushEv
   try {
     await (db.$transaction as unknown as (fn: (tx: Tx) => Promise<unknown>) => Promise<unknown>)(async (tx) => {
       await applyEntity(tx, userId, event.entity, event.operation, payload);
+      // Saved again after a delete (a restored backup): forget the delete, or other devices would repeat it.
+      if (event.operation !== 'delete') await tx.syncDeletion.deleteMany({ where: { mutationId: deletionKey(userId, event.entity, event.entityId) } });
       await tx.processedMutation.create({
         data: { mutationId: event.mutationId, userId, entity: event.entity, entityId: event.entityId },
       });
@@ -119,10 +123,6 @@ async function applyOneEvent(db: PrismaClient, userId: string, event: SyncPushEv
 function isProcessedMutationConflict(error: Prisma.PrismaClientKnownRequestError): boolean {
   const target = (error.meta?.target as string[] | undefined) ?? [];
   return target.includes('mutation_id') || target.includes('mutationId');
-}
-
-function ownedBy<T extends { userId: string | null }>(row: T | null, userId: string): row is T {
-  return !!row && (row.userId === userId || row.userId === null);
 }
 
 async function applyEntity(
@@ -192,11 +192,20 @@ const VALID_TARGET_SOURCES = ['initial', 'adaptive', 'manual'];
 async function applyProfile(tx: Tx, userId: string, p: Record<string, unknown>): Promise<void> {
   // Email is owned by Clerk/webhook — never overwritten from sync.
   const rate = typeof p.target_rate_kg_per_week === 'number' ? p.target_rate_kg_per_week : null;
+  if (p.if_unset === true) {
+    // Carried over from a signed-out device: never replaces a profile set up elsewhere.
+    const existing = await tx.user.findUnique({ where: { id: userId } });
+    if (existing?.gender) return;
+  }
+  const born = new Date(str(p.date_of_birth));
   await tx.user.update({
     where: { id: userId },
     data: {
       name: str(p.full_name) || null,
       gender: str(p.gender) || null,
+      dateOfBirth: Number.isNaN(born.getTime()) ? null : born,
+      heightCm: typeof p.height_cm === 'number' && p.height_cm > 0 ? p.height_cm : null,
+      unitSystem: p.unit_system === 'imperial' ? 'imperial' : 'metric',
       activityLevel: str(p.activity_level, 'moderate'),
       goal: VALID_GOALS.includes(p.goal as string) ? (p.goal as string) : 'recomp',
       dailyCalorieTarget: num(p.daily_calorie_target, 2000),
@@ -212,7 +221,7 @@ async function applyProfile(tx: Tx, userId: string, p: Record<string, unknown>):
 
 async function applyFoodItem(tx: Tx, userId: string, p: Record<string, unknown> & { id: string }): Promise<void> {
   const existing = await tx.foodItem.findUnique({ where: { id: p.id } });
-  if (existing && !ownedBy(existing, userId)) throw conflictError();
+  if (existing && existing.userId !== userId) throw conflictError();
   const source = typeof p.source === 'string' ? p.source : 'user';
   const foodState = typeof p.food_state === 'string' ? p.food_state : null;
   const data = {
@@ -247,35 +256,9 @@ async function applyFoodItem(tx: Tx, userId: string, p: Record<string, unknown> 
   });
 }
 
-/** Seed-catalog foods never sync as items: provision a shared stub for the FK. */
-async function ensureFoodItem(
-  tx: Tx,
-  foodItemId: string,
-  snapshot: Record<string, unknown> | undefined
-): Promise<void> {
-  const existing = await tx.foodItem.findUnique({ where: { id: foodItemId } });
-  if (existing) return;
-  await tx.foodItem.create({
-    data: {
-      id: foodItemId,
-      userId: null,
-      name: str(snapshot?.name, 'Food'),
-      brand: typeof snapshot?.brand === 'string' ? (snapshot.brand as string) : null,
-      servingSize: 1,
-      servingUnit: str(snapshot?.serving_unit, 'serving'),
-      caloriesPerServing: num(snapshot?.calories_per_serving, 0),
-      proteinG: num(snapshot?.protein_g, 0),
-      carbsG: num(snapshot?.carbs_g, 0),
-      fatG: num(snapshot?.fat_g, 0),
-      isCustom: false,
-    },
-  });
-}
-
 async function applyFoodLog(tx: Tx, userId: string, p: Record<string, unknown> & { id: string }): Promise<void> {
   const existing = await tx.foodLog.findUnique({ where: { id: p.id } });
   if (existing && existing.userId !== userId) throw conflictError();
-  await ensureFoodItem(tx, str(p.food_item_id), p.foodSnapshot as Record<string, unknown> | undefined);
   const data = {
     userId,
     foodItemId: str(p.food_item_id),
@@ -435,27 +418,9 @@ async function deleteRecipeIngredient(tx: Tx, userId: string, id: string): Promi
   await journalDeletion(tx, userId, 'recipeIngredient', id);
 }
 
-async function ensureExercise(
-  tx: Tx,
-  exerciseId: string,
-  snapshot: Record<string, unknown> | undefined
-): Promise<void> {
-  const existing = await tx.exercise.findUnique({ where: { id: exerciseId } });
-  if (existing) return;
-  await tx.exercise.create({
-    data: {
-      id: exerciseId,
-      userId: null,
-      name: str(snapshot?.name, 'Exercise'),
-      muscleGroup: str(snapshot?.muscle_group, 'full_body'),
-      isCustom: false,
-    },
-  });
-}
-
 async function applyExercise(tx: Tx, userId: string, p: Record<string, unknown> & { id: string }): Promise<void> {
   const existing = await tx.exercise.findUnique({ where: { id: p.id } });
-  if (existing && !ownedBy(existing, userId)) throw conflictError();
+  if (existing && existing.userId !== userId) throw conflictError();
   await tx.exercise.upsert({
     where: { id: p.id },
     create: {
@@ -495,6 +460,7 @@ async function applyWorkoutGraph(tx: Tx, userId: string, p: Record<string, unkno
     update: {
       name: str(p.name),
       date: str(p.date),
+      startTime: str(p.start_time),
       endTime: typeof p.end_time === 'string' ? p.end_time : null,
       durationMinutes: typeof p.duration_minutes === 'number' ? p.duration_minutes : null,
       caloriesBurned: typeof p.calories_burned === 'number' ? p.calories_burned : null,
@@ -502,11 +468,19 @@ async function applyWorkoutGraph(tx: Tx, userId: string, p: Record<string, unkno
     },
   });
   const exercises = Array.isArray(p.exercises) ? (p.exercises as Record<string, unknown>[]) : [];
+  // The payload is the whole workout: anything it no longer lists was removed.
+  const keptExercises = new Set(exercises.map((e) => str(e.id)));
+  const keptSets = new Set(exercises.flatMap((e) => (Array.isArray(e.sets) ? (e.sets as Record<string, unknown>[]) : []).map((s) => str(s.id))));
+  const stored = existing ? await tx.workoutExercise.findMany({ where: { workoutId: p.id } }) : [];
+  const storedSets = stored.length > 0 ? await tx.exerciseSet.findMany({ where: { workoutExerciseId: { in: stored.map((e) => e.id) } } }) : [];
+  await tx.exerciseSet.deleteMany({ where: { id: { in: storedSets.filter((s) => !keptSets.has(s.id) || !keptExercises.has(s.workoutExerciseId)).map((s) => s.id) } } });
+  await tx.workoutExercise.deleteMany({ where: { id: { in: stored.filter((e) => !keptExercises.has(e.id)).map((e) => e.id) } } });
   for (const [index, raw] of exercises.entries()) {
     const weId = str(raw.id);
     const exerciseId = str(raw.exercise_id);
     if (!weId || !exerciseId) continue;
-    await ensureExercise(tx, exerciseId, raw.exerciseSnapshot as Record<string, unknown> | undefined);
+    const mine = await tx.workoutExercise.findUnique({ where: { id: weId } });
+    if (mine && mine.workoutId !== p.id) throw conflictError();
     await tx.workoutExercise.upsert({
       where: { id: weId },
       create: { id: weId, workoutId: p.id, exerciseId, sortOrder: num(raw.sort_order, index), notes: typeof raw.notes === 'string' ? raw.notes : null },
@@ -516,29 +490,20 @@ async function applyWorkoutGraph(tx: Tx, userId: string, p: Record<string, unkno
     for (const s of sets) {
       const setId = str(s.id);
       if (!setId) continue;
-await tx.exerciseSet.upsert({
-        where: { id: setId },
-        create: {
-          id: setId,
-          workoutExerciseId: weId,
-          setNumber: num(s.set_number, 1),
-          reps: typeof s.reps === 'number' ? s.reps : null,
-          weightKg: typeof s.weight_kg === 'number' ? s.weight_kg : null,
-          durationSeconds: typeof s.duration_seconds === 'number' ? s.duration_seconds : null,
-          distanceMeters: typeof s.distance_meters === 'number' ? s.distance_meters : null,
-          isWarmup: s.is_warmup === true,
-          rpe: typeof s.rpe === 'number' ? s.rpe : null,
-        },
-        update: {
-          setNumber: num(s.set_number, 1),
-          reps: typeof s.reps === 'number' ? s.reps : null,
-          weightKg: typeof s.weight_kg === 'number' ? s.weight_kg : null,
-          durationSeconds: typeof s.duration_seconds === 'number' ? s.duration_seconds : null,
-          distanceMeters: typeof s.distance_meters === 'number' ? s.distance_meters : null,
-          isWarmup: s.is_warmup === true,
-          rpe: typeof s.rpe === 'number' ? s.rpe : null,
-        },
-      });
+      const mineSet = await tx.exerciseSet.findUnique({ where: { id: setId } });
+      if (mineSet && mineSet.workoutExerciseId !== weId) throw conflictError();
+      const meters = typeof s.distance_meters === 'number' ? s.distance_meters : typeof s.distance_km === 'number' ? s.distance_km * 1000 : null;
+      const data = {
+        setNumber: num(s.set_number, 1),
+        reps: typeof s.reps === 'number' ? s.reps : null,
+        weightKg: typeof s.weight_kg === 'number' ? s.weight_kg : null,
+        durationSeconds: typeof s.duration_seconds === 'number' ? s.duration_seconds : null,
+        distanceMeters: meters,
+        isWarmup: s.is_warmup === true,
+        isPr: s.is_pr === true,
+        rpe: typeof s.rpe === 'number' ? s.rpe : null,
+      };
+      await tx.exerciseSet.upsert({ where: { id: setId }, create: { id: setId, workoutExerciseId: weId, ...data }, update: data });
     }
   }
 }
@@ -550,7 +515,7 @@ async function applyBodyMetric(tx: Tx, userId: string, p: Record<string, unknown
     userId,
     date: str(p.date),
     weightKg: num(p.weight_kg, 0),
-    heightCm: typeof p.height_cm === 'number' ? p.height_cm : null,
+    heightCm: typeof p.height_cm === 'number' && p.height_cm > 0 ? p.height_cm : null,
     bmi: typeof p.bmi === 'number' ? p.bmi : null,
     bodyFatPercentage: typeof p.body_fat_percentage === 'number' ? p.body_fat_percentage : null,
     waistCm: typeof p.waist_cm === 'number' ? p.waist_cm : null,
@@ -574,6 +539,8 @@ async function applyHabit(tx: Tx, userId: string, p: Record<string, unknown> & {
     unit: str(p.unit, 'times'),
     frequency: p.frequency === 'weekly' ? 'weekly' : 'daily',
     isActive: p.is_active !== false,
+    isDefault: p.is_default === true,
+    sortOrder: typeof p.sort_order === 'number' ? Math.round(p.sort_order) : 0,
   };
   await tx.habit.upsert({ where: { id: p.id }, create: { id: p.id, ...data }, update: data });
 }
@@ -648,11 +615,13 @@ async function deleteHabit(tx: Tx, userId: string, id: string): Promise<void> {
   await journalDeletion(tx, userId, 'habit', id);
 }
 
+const deletionKey = (userId: string, entity: SyncEntity, entityId: string) => `del:${entity}:${entityId}:${userId}`;
+
 async function journalDeletion(tx: Tx, userId: string, entity: SyncEntity, entityId: string): Promise<void> {
   await tx.syncDeletion.upsert({
-    where: { mutationId: `del:${entity}:${entityId}:${userId}` },
-    create: { userId, entity, entityId, mutationId: `del:${entity}:${entityId}:${userId}` },
-    update: {},
+    where: { mutationId: deletionKey(userId, entity, entityId) },
+    create: { userId, entity, entityId, mutationId: deletionKey(userId, entity, entityId) },
+    update: { deletedAt: new Date() },
   });
 }
 
@@ -674,7 +643,18 @@ async function mergeOnDateConflict(
         where: { userId_date: { userId, date: str(payload.date) } },
       });
       if (!survivor || survivor.userId !== userId) return false;
-      await db.bodyMetric.update({ where: { id: survivor.id }, data: { weightKg: num(payload.weight_kg, survivor.weightKg) } });
+      await db.bodyMetric.update({ where: { id: survivor.id }, data: {
+        weightKg: num(payload.weight_kg, survivor.weightKg),
+        // Keep what either device measured; this, the later one, wins where both did.
+        heightCm: num(payload.height_cm, 0) || survivor.heightCm,
+        bmi: num(payload.bmi, 0) || survivor.bmi,
+        bodyFatPercentage: num(payload.body_fat_percentage, 0) || survivor.bodyFatPercentage,
+        waistCm: num(payload.waist_cm, 0) || survivor.waistCm,
+        chestCm: num(payload.chest_cm, 0) || survivor.chestCm,
+        armsCm: num(payload.arms_cm, 0) || survivor.armsCm,
+        thighsCm: num(payload.thighs_cm, 0) || survivor.thighsCm,
+        notes: str(payload.notes) || survivor.notes,
+      } });
       await db.processedMutation.create({ data: { mutationId, userId, entity, entityId: survivor.id } });
       return true;
     }
