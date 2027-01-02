@@ -275,6 +275,16 @@ model WeeklyPlan {
   @@map("weekly_plans")
 }
 
+/// AI requests used in one window. `id` is who or what, and which window.
+model AiUsage {
+  id        String   @id
+  count     Int
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("ai_usage")
+}
+
 model ProcessedMutation {
   mutationId String   @id @map("mutation_id")
   userId     String   @map("user_id")

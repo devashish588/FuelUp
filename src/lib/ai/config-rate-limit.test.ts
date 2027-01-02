@@ -1,7 +1,8 @@
 // Phase 8 — AI config + rate limiter tests.
 import { describe, expect, it } from 'vitest';
 import { getAiConfig } from './config';
-import { createRateLimiter } from './rate-limit';
+import { createMemoryLimiter } from '@/test/memory-limiter';
+import { HOUR_MS, takeAiRequest } from './rate-limit';
 
 describe('getAiConfig', () => {
   it('applies documented defaults', () => {
@@ -14,6 +15,7 @@ describe('getAiConfig', () => {
       maxTextChars: 500,
       maxItems: 15,
       requestsPerHour: 20,
+      requestsPerDayTotal: 300,
       enabled: false,
     });
   });
@@ -35,22 +37,30 @@ describe('getAiConfig', () => {
   });
 });
 
-describe('createRateLimiter', () => {
-  it('allows up to the limit then rejects gracefully', () => {
-    const limiter = createRateLimiter({ maxRequests: 2, windowMs: 3600000 });
-    expect(limiter.check('u-1', 1000)).toMatchObject({ allowed: true, remaining: 1 });
-    expect(limiter.check('u-1', 2000)).toMatchObject({ allowed: true, remaining: 0 });
-    const denied = limiter.check('u-1', 3000);
-    expect(denied.allowed).toBe(false);
-    expect(denied.remaining).toBe(0);
-    expect(denied.resetMs).toBeGreaterThan(0);
+describe('AI usage limits', () => {
+  it('stop at the limit, start again next window, and keep people apart', async () => {
+    let now = 1000;
+    const limiter = createMemoryLimiter(() => now);
+    const ask = (user: string) => takeAiRequest(limiter, user, 'text', 2, 100);
+    expect([(await ask('a')).allowed, (await ask('a')).allowed]).toEqual([true, true]);
+    expect(await ask('a')).toMatchObject({ allowed: false, reason: 'AI_RATE_LIMITED', resetMs: HOUR_MS - 1000 });
+    expect((await ask('b')).allowed).toBe(true);
+    now += HOUR_MS;
+    expect((await ask('a')).allowed).toBe(true);
   });
 
-  it('resets after the window and isolates users', () => {
-    const limiter = createRateLimiter({ maxRequests: 1, windowMs: 1000 });
-    expect(limiter.check('u-1', 0).allowed).toBe(true);
-    expect(limiter.check('u-1', 500).allowed).toBe(false);
-    expect(limiter.check('u-2', 500).allowed).toBe(true);
-    expect(limiter.check('u-1', 1001).allowed).toBe(true);
+  it('switching between text and photos resets neither', async () => {
+    const limiter = createMemoryLimiter(() => 0);
+    const text = () => takeAiRequest(limiter, 'a', 'text', 2, 100);
+    const photo = () => takeAiRequest(limiter, 'a', 'image', 1, 100);
+    expect([(await text()).allowed, (await photo()).allowed, (await text()).allowed]).toEqual([true, true, true]);
+    expect([(await text()).allowed, (await photo()).allowed]).toEqual([false, false]);
+  });
+
+  it('cap everyone together, however many accounts there are', async () => {
+    const limiter = createMemoryLimiter(() => 0);
+    const results = [];
+    for (let i = 0; i < 5; i++) results.push((await takeAiRequest(limiter, `user-${i}`, 'text', 20, 3)).reason);
+    expect(results).toEqual([undefined, undefined, undefined, 'AI_QUOTA', 'AI_QUOTA']);
   });
 });

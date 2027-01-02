@@ -19,6 +19,9 @@ Then open http://localhost:5555. No keys are required: everything is stored on t
 device. Add the two Clerk keys to turn on accounts, `DATABASE_URL` to sync them between
 devices, and `AI_API_KEY` for photo and text food logging.
 
+AI use is limited per person and hour, and for everyone together per day
+(`AI_REQUESTS_PER_DAY_TOTAL`, 300 by default), counted in the database.
+
 After setting `DATABASE_URL`, or pulling a change to `prisma/schema.prisma`:
 
 ```bash

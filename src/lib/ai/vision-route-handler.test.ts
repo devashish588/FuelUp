@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { getAiConfig } from './config';
 import { AiError, type AiProvider } from './types';
 import { handleVisionRequest, visionStatusExtension } from './vision-route-handler';
+import { createMemoryLimiter } from '@/test/memory-limiter';
+
+const limiter = createMemoryLimiter();
 
 function jpegBytes(): string {
   return Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1]).toString('base64');
@@ -39,7 +42,7 @@ function body(payload: unknown): string {
 
 describe('handleVisionRequest', () => {
   it('resolves a meal photo to candidates (no DB writes possible)', async () => {
-    const outcome = await handleVisionRequest({
+    const outcome = await handleVisionRequest({ limiter,
       userId: 'vision-u-1',
       rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() }, text: 'homemade' }),
       deps: { config: CONFIG, provider: visionFake(MEAL_JSON) },
@@ -53,7 +56,7 @@ describe('handleVisionRequest', () => {
   });
 
   it('extracts a label for user review', async () => {
-    const outcome = await handleVisionRequest({
+    const outcome = await handleVisionRequest({ limiter,
       userId: 'vision-u-2',
       rawBody: body({ task: 'nutrition_label', image: { mimeType: 'image/png', dataBase64: pngBytes() } }),
       deps: { config: CONFIG, provider: visionFake(LABEL_JSON) },
@@ -65,13 +68,13 @@ describe('handleVisionRequest', () => {
   });
 
   it('rejects bad JSON, bad MIME, oversized payloads, and magic mismatches', async () => {
-    const bad = await handleVisionRequest({ userId: 'u', rawBody: '{nope', deps: { config: CONFIG } });
+    const bad = await handleVisionRequest({ limiter, userId: 'u', rawBody: '{nope', deps: { config: CONFIG } });
     expect(bad.status).toBe(400);
-    const mime = await handleVisionRequest({
+    const mime = await handleVisionRequest({ limiter,
       userId: 'u', rawBody: body({ task: 'meal', image: { mimeType: 'image/gif', dataBase64: jpegBytes() } }), deps: { config: CONFIG },
     });
     expect(mime.status).toBe(400);
-    const huge = await handleVisionRequest({
+    const huge = await handleVisionRequest({ limiter,
       userId: 'u', rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: 'x'.repeat(2000000) } }), deps: { config: CONFIG },
     });
     expect(huge.status).toBe(413);
@@ -83,7 +86,7 @@ describe('handleVisionRequest', () => {
       supportsVision: true,
       generateVision: async () => { called = true; return { text: MEAL_JSON, model: 't', latencyMs: 1 }; },
     };
-    const mismatch = await handleVisionRequest({
+    const mismatch = await handleVisionRequest({ limiter,
       userId: 'u', rawBody: body({ task: 'meal', image: { mimeType: 'image/png', dataBase64: jpegBytes() } }), deps: { config: CONFIG, provider: spy },
     });
     expect(mismatch.status).toBe(400);
@@ -92,11 +95,11 @@ describe('handleVisionRequest', () => {
 
   it('rate-limits images on a separate bucket with retry guidance', async () => {
     const deps = { config: CONFIG, provider: visionFake(MEAL_JSON), rateLimitMax: 1 };
-    const first = await handleVisionRequest({
+    const first = await handleVisionRequest({ limiter,
       userId: 'vision-limited', rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() } }), deps,
     });
     expect(first.status).toBe(200);
-    const second = await handleVisionRequest({
+    const second = await handleVisionRequest({ limiter,
       userId: 'vision-limited', rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() } }), deps,
     });
     expect(second.status).toBe(429);
@@ -105,7 +108,7 @@ describe('handleVisionRequest', () => {
 
   it('fails fast for unsupported setups and maps provider failures', async () => {
     const textOnly: AiProvider = { name: 'text-only', generateText: async () => ({ text: '{}', model: 't', latencyMs: 1 }) };
-    const unsupported = await handleVisionRequest({
+    const unsupported = await handleVisionRequest({ limiter,
       userId: 'vision-u-3', rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() } }),
       deps: { config: CONFIG, provider: textOnly },
     });
@@ -117,13 +120,13 @@ describe('handleVisionRequest', () => {
       generateText: async () => ({ text: '{}', model: 't', latencyMs: 1 }),
       generateVision: async () => { throw new AiError('AI_TIMEOUT', 'slow', true); },
     };
-    const timeout = await handleVisionRequest({
+    const timeout = await handleVisionRequest({ limiter,
       userId: 'vision-u-4', rawBody: body({ task: 'meal', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() } }),
       deps: { config: CONFIG, provider: failing },
     });
     expect(timeout.status).toBe(504);
 
-    const malformed = await handleVisionRequest({
+    const malformed = await handleVisionRequest({ limiter,
       userId: 'vision-u-5', rawBody: body({ task: 'nutrition_label', image: { mimeType: 'image/jpeg', dataBase64: jpegBytes() } }),
       deps: { config: CONFIG, provider: visionFake('{"label":{}}') },
     });
@@ -133,11 +136,11 @@ describe('handleVisionRequest', () => {
 });
 
 describe('visionStatusExtension', () => {
-  it('reports support flag and per-caller image allowance', () => {
-    const ext = visionStatusExtension({ userId: 'vision-u-6', deps: { config: CONFIG } });
+  it('reports support flag and per-caller image allowance', async () => {
+    const ext = await visionStatusExtension({ limiter, userId: 'vision-u-6', deps: { config: CONFIG } });
     expect(ext.visionSupported).toBe(true);
     expect(ext.imageRequestsRemaining).toBeGreaterThan(0);
-    const off = visionStatusExtension({ userId: 'vision-u-6', deps: { config: getAiConfig({}) } });
+    const off = await visionStatusExtension({ limiter, userId: 'vision-u-6', deps: { config: getAiConfig({}) } });
     expect(off.visionSupported).toBe(false);
   });
 });
