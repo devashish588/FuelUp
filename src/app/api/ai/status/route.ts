@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { requireDbUser } from '@/lib/auth/current-user';
 import { toErrorResponse } from '@/lib/errors/app-error';
+import { createDbLimiter } from '@/lib/ai/rate-limit';
 import { logger } from '@/lib/logger/logger';
 import { handleAiStatusRequest } from '@/lib/ai/route-handler';
 import { visionStatusExtension } from '@/lib/ai/vision-route-handler';
@@ -12,8 +13,9 @@ import { visionStatusExtension } from '@/lib/ai/vision-route-handler';
 export async function GET() {
   try {
     const user = await requireDbUser();
-    const { status, body } = handleAiStatusRequest({ userId: user.id });
-    return NextResponse.json({ ...(body as Record<string, unknown>), ...visionStatusExtension({ userId: user.id }) }, { status });
+    const limiter = createDbLimiter();
+    const { status, body } = await handleAiStatusRequest({ userId: user.id, limiter });
+    return NextResponse.json({ ...(body as Record<string, unknown>), ...(await visionStatusExtension({ userId: user.id, limiter })) }, { status });
   } catch (error) {
     logger.error('GET /api/ai/status failed', {});
     const { body, status } = toErrorResponse(error, 'AI status');

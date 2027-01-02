@@ -2,13 +2,13 @@
 // FuelUp - AI vision request handling (server, Phase 9)
 // Thin, testable, framework-free like the text handler. Meal photos and
 // nutrition labels share validation, rate limiting, and error mapping;
-// only the task dispatch + messages differ. Never writes to any database:
+// only the task dispatch + messages differ. Writes nothing but the usage count:
 // meal results flow to the resolver client-side, label results to a
 // user-confirmed FoodItem. Images are request-scoped (never stored).
 // =============================================
 import { getAiConfig } from './config';
 import { isVisionCapableProvider } from './providers';
-import { AI_RATE_LIMIT_WINDOW_MS, getAiRateLimiter } from './rate-limit';
+import { HOUR_MS, takeAiRequest, userBucket, type UsageLimiter } from './rate-limit';
 import { AiError } from './types';
 import {
   AI_MAX_IMAGE_BASE64_CHARS,
@@ -64,9 +64,10 @@ function statusForVision(code: string): number {
 export async function handleVisionRequest(input: {
   userId: string;
   rawBody: string;
+  limiter: UsageLimiter;
   deps?: VisionRouteDeps;
 }): Promise<RouteOutcome> {
-  const { userId, rawBody, deps } = input;
+  const { userId, rawBody, limiter, deps } = input;
   if (rawBody.length > AI_VISION_MAX_BODY_BYTES) {
     return { status: 413, body: { error: visionMessageFor('AI_REQUEST_TOO_LARGE', 'meal'), code: 'AI_REQUEST_TOO_LARGE' } };
   }
@@ -90,13 +91,9 @@ export async function handleVisionRequest(input: {
     return { status: 400, body: { error: "That photo couldn't be read. Try a JPEG, PNG, or WebP photo.", code: 'BAD_REQUEST' } };
   }
   const config = deps?.config ?? getAiConfig();
-  const limiter = getAiRateLimiter(deps?.rateLimitMax ?? config.imageRequestsPerHour, AI_RATE_LIMIT_WINDOW_MS);
-  const limit = limiter.check(`${userId}:vision`);
-  if (!limit.allowed) {
-    return {
-      status: 429,
-      body: { error: visionMessageFor('AI_RATE_LIMITED', task), code: 'AI_RATE_LIMITED', retryAfterMs: limit.resetMs },
-    };
+  if (config.enabled && config.visionEnabled) {
+    const limit = await takeAiRequest(limiter, userId, 'image', deps?.rateLimitMax ?? config.imageRequestsPerHour, config.requestsPerDayTotal);
+    if (limit.reason) return { status: 429, body: { error: visionMessageFor(limit.reason, task), code: limit.reason, retryAfterMs: limit.resetMs } };
   }
   try {
     if (task === 'meal') {
@@ -128,16 +125,15 @@ export async function handleVisionRequest(input: {
 }
 
 /** Status extension fields (additive over the Phase 8 text status). */
-export function visionStatusExtension(input: { userId: string; deps?: VisionRouteDeps }): {
+export async function visionStatusExtension(input: { userId: string; limiter: UsageLimiter; deps?: VisionRouteDeps }): Promise<{
   visionSupported: boolean;
   imageRequestsRemaining: number;
-} {
+}> {
   const config = input.deps?.config ?? getAiConfig();
-  const limiter = getAiRateLimiter(input.deps?.rateLimitMax ?? config.imageRequestsPerHour, AI_RATE_LIMIT_WINDOW_MS);
   const allowance = input.deps?.rateLimitMax ?? config.imageRequestsPerHour;
   return {
     visionSupported:
       config.visionEnabled && config.enabled && isVisionCapableProvider(config.provider),
-    imageRequestsRemaining: Math.max(allowance - limiter.count(`${input.userId}:vision`), 0),
+    imageRequestsRemaining: Math.max(allowance - (await input.limiter.used(userBucket(input.userId, 'image'), HOUR_MS)), 0),
   };
 }

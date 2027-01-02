@@ -14,6 +14,8 @@ export interface AiConfig {
   maxTextChars: number;
   maxItems: number;
   requestsPerHour: number;
+  /** Text and photo requests from everyone together, per UTC day. Caps the bill however many accounts exist. */
+  requestsPerDayTotal: number;
   /** True when a provider call can be attempted (key present). */
   enabled: boolean;
   // --- Phase 9: vision ---
@@ -48,6 +50,7 @@ export function getAiConfig(env: { [key: string]: string | undefined } = process
     maxTextChars: num(env, 'AI_MAX_TEXT_CHARS', 500),
     maxItems: num(env, 'AI_MAX_ITEMS', 15),
     requestsPerHour: num(env, 'AI_REQUESTS_PER_HOUR', 20),
+    requestsPerDayTotal: num(env, 'AI_REQUESTS_PER_DAY_TOTAL', 300),
     enabled: !!apiKey,
     visionModel: env.AI_VISION_MODEL || model,
     visionEnabled: (env.AI_VISION_ENABLED ?? 'true').toLowerCase() !== 'false',

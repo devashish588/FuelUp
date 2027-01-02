@@ -5,6 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/lib/errors/app-error';
 
 vi.mock('@/lib/auth/current-user', () => ({ requireDbUser: vi.fn() }));
+// Usage is counted in the database; here, in memory.
+vi.mock('@/lib/ai/rate-limit', async (original) => {
+  const { createMemoryLimiter } = await import('@/test/memory-limiter');
+  const limiter = createMemoryLimiter();
+  return { ...(await original<typeof import('@/lib/ai/rate-limit')>()), createDbLimiter: () => limiter };
+});
 
 import { requireDbUser } from '@/lib/auth/current-user';
 import { POST } from './route';

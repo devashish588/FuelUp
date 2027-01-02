@@ -1,57 +1,62 @@
 // =============================================
-// FuelUp - AI rate limiting (server, $0 stack)
-// In-memory sliding window per user. No Redis, no billing.
-// Limitation (documented): counts are per server instance — on serverless
-// deployments each instance enforces independently, so the effective limit
-// is approximate under concurrency. Sufficient as a free-tier guard.
+// FuelUp - AI usage limits (server)
+// Counted in the database: Cloudflare runs many short-lived copies of the app, so a
+// count kept in memory would start again with each one. If the database can't be
+// reached this throws, and the AI is not called.
 // =============================================
+import { db as realDb } from '@/lib/db';
+import type { PrismaClient } from '@prisma/client';
 
-export interface RateLimitResult {
+export interface UsageResult {
   allowed: boolean;
-  remaining: number;
+  /** Until the count starts again. */
   resetMs: number;
 }
 
-export interface RateLimiter {
-  check(userId: string, now?: number): RateLimitResult;
-  /** Test/dev introspection (counts only, no personal data). */
-  count(userId: string, now?: number): number;
+export interface UsageLimiter {
+  /** Count one use, unless the limit is already reached. */
+  take(bucket: string, max: number, windowMs: number): Promise<UsageResult>;
+  used(bucket: string, windowMs: number): Promise<number>;
 }
 
-export function createRateLimiter(options: { maxRequests: number; windowMs: number }): RateLimiter {
-  const { maxRequests, windowMs } = options;
-  const hits = new Map<string, number[]>();
-  const prune = (userId: string, now: number): number[] => {
-    const cutoff = now - windowMs;
-    const kept = (hits.get(userId) ?? []).filter((t) => t > cutoff);
-    hits.set(userId, kept);
-    return kept;
-  };
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
+
+function windowOf(bucket: string, windowMs: number, now: number): { id: string; endsAt: number } {
+  const index = Math.floor(now / windowMs);
+  return { id: `${bucket}:${windowMs}:${index}`, endsAt: (index + 1) * windowMs };
+}
+
+export function createDbLimiter(db: PrismaClient = realDb as PrismaClient, clock: () => number = Date.now): UsageLimiter {
   return {
-    check(userId: string, now: number = Date.now()): RateLimitResult {
-      const kept = prune(userId, now);
-      if (kept.length >= maxRequests) {
-        const oldest = Math.min(...kept);
-        return { allowed: false, remaining: 0, resetMs: Math.max(oldest + windowMs - now, 0) };
-      }
-      kept.push(now);
-      return { allowed: true, remaining: maxRequests - kept.length, resetMs: windowMs };
+    async take(bucket, max, windowMs) {
+      const now = clock();
+      const { id, endsAt } = windowOf(bucket, windowMs, now);
+      const resetMs = endsAt - now;
+      if (max <= 0) return { allowed: false, resetMs };
+      // One statement, so requests arriving together can't all see the last free place.
+      const rows = await db.$queryRaw<{ count: number }[]>`
+        INSERT INTO "ai_usage" ("id", "count", "expires_at") VALUES (${id}, 1, ${new Date(endsAt)})
+        ON CONFLICT ("id") DO UPDATE SET "count" = "ai_usage"."count" + 1 WHERE "ai_usage"."count" < ${max}
+        RETURNING "count"`;
+      // The first use in a new window clears out the finished ones.
+      if (rows[0]?.count === 1) await db.aiUsage.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
+      return { allowed: rows.length > 0, resetMs };
     },
-    count(userId: string, now: number = Date.now()): number {
-      return prune(userId, now).length;
+    async used(bucket, windowMs) {
+      const row = await db.aiUsage.findUnique({ where: { id: windowOf(bucket, windowMs, clock()).id } });
+      return row?.count ?? 0;
     },
   };
 }
 
-let cached: { key: string; limiter: RateLimiter } | null = null;
+export type AiKind = 'text' | 'image';
+export const userBucket = (userId: string, kind: AiKind) => `${kind}:${userId}`;
 
-/** Process-wide limiter honoring the supplied config (recreated on change). */
-export function getAiRateLimiter(maxRequests: number, windowMs: number): RateLimiter {
-  const key = `${maxRequests}:${windowMs}`;
-  if (!cached || cached.key !== key) {
-    cached = { key, limiter: createRateLimiter({ maxRequests, windowMs }) };
-  }
-  return cached.limiter;
+/** One AI request: the person's own hourly allowance first, then everyone's shared daily one. */
+export async function takeAiRequest(limiter: UsageLimiter, userId: string, kind: AiKind, perHour: number, perDayForAll: number): Promise<UsageResult & { reason?: 'AI_RATE_LIMITED' | 'AI_QUOTA' }> {
+  const own = await limiter.take(userBucket(userId, kind), perHour, HOUR_MS);
+  if (!own.allowed) return { ...own, reason: 'AI_RATE_LIMITED' };
+  const all = await limiter.take('everyone', perDayForAll, DAY_MS);
+  return all.allowed ? all : { ...all, reason: 'AI_QUOTA' };
 }
-
-export const AI_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
