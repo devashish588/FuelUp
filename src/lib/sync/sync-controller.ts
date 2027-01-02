@@ -24,6 +24,7 @@ import { useSessionStore } from '@/lib/session/session-store';
 import { useSyncStore } from './sync-store';
 import { scheduleDueSync } from './sync-triggers';
 import {
+  SYNC_PUSH_BATCH_BYTES,
   SYNC_PUSH_BATCH_LIMIT,
   type SyncEntity,
   type SyncEventResult,
@@ -49,7 +50,7 @@ export interface SyncRunResult {
   error?: string;
 }
 
-const MAX_PULL_PAGES = 10;
+const MAX_PULL_PAGES = 200;
 
 let memoryLocked = false;
 
@@ -103,8 +104,13 @@ function toPushEvent(e: { id: string; entity: SyncEntity; entityId: string; oper
 }
 
 async function pushBatch(ownerId: string, db: FuelUpLocalDb): Promise<{ pushed: number; fatal?: string }> {
-  const due = await listDueEvents(ownerId, SYNC_PUSH_BATCH_LIMIT, Date.now(), db);
-  if (due.length === 0) return { pushed: 0 };
+  const ready = await listDueEvents(ownerId, SYNC_PUSH_BATCH_LIMIT, Date.now(), db);
+  if (ready.length === 0) return { pushed: 0 };
+  let bytes = 0;
+  const due = ready.filter((e, i) => {
+    bytes += JSON.stringify(e.payload).length + 200;
+    return i === 0 || bytes <= SYNC_PUSH_BATCH_BYTES;
+  });
   const ids = due.map((e) => e.id);
   await markEventsInflight(ids, db);
   let response: SyncPushResponse;

@@ -221,13 +221,14 @@ describe('backup import validation', () => {
     if (!parsed.ok) expect(parsed.error).toMatch(/version 999/i);
   });
 
-  it('rejects malformed entities and oversized files', async () => {
+  it('leaves out unreadable rows, and says how many; rejects oversized files; and oversized files', async () => {
     await seedAll(OWNER_A);
     const good = JSON.parse(JSON.stringify(await buildBackupSnapshot(OWNER_A, db))) as {
       data: { foodLogs: Record<string, unknown>[] };
     };
     good.data.foodLogs = [{ id: 'x' }];
-    expect(parseBackupFile(JSON.stringify(good)).ok).toBe(false);
+    const salvaged = parseBackupFile(JSON.stringify(good));
+    expect(salvaged).toMatchObject({ ok: true, dropped: 1, envelope: { data: { foodLogs: [] } } });
     const big = '{"format":"fuelup-backup","version":1,"x":"' + 'y'.repeat(BACKUP_MAX_BYTES) + '"}';
     const oversized = parseBackupFile(big);
     expect(oversized.ok).toBe(false);
@@ -310,14 +311,17 @@ describe('backup restore', () => {
     expect((await whereOwner(db.foodLogs, OWNER_A)).length).toBe(1);
   });
 
-  it('clears stale outbox mutations but keeps the sync cursor', async () => {
+  it('replaces stale outbox mutations with the restored rows, and keeps the sync cursor', async () => {
     await seedAll(OWNER_A);
     expect(await countPendingEvents(OWNER_A, db)).toBeGreaterThan(0);
+    const stale = (await db.outbox.toArray()).map((e) => e.id);
     await db.meta.put({ key: `sync:cursor:${OWNER_A}`, value: '2026-09-22T00:00:00.000Z', updatedAt: now() });
     const envelope = await buildBackupSnapshot(OWNER_A, db);
     await restoreBackup(OWNER_A, envelope, db);
     // Pre-restore mutations must never overwrite restored data.
-    expect(await countPendingEvents(OWNER_A, db)).toBe(0);
+    const queued = await db.outbox.toArray();
+    expect(queued.every((e) => !stale.includes(e.id))).toBe(true);
+    expect(queued.some((e) => e.entity === 'foodLog')).toBe(true);
     // Local restore only: incremental sync resumes from the kept cursor.
     expect(await getSyncCursor(OWNER_A, db)).toBe('2026-09-22T00:00:00.000Z');
   });

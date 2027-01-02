@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
 import { requireDbUser } from '@/lib/auth/current-user';
+import { SYNC_PUSH_MAX_BYTES } from '@/lib/sync/sync-contracts';
 import { syncPushRequestSchema } from '@/lib/validation/sync';
 import { applyPushEvents } from '@/lib/sync/server/apply-push';
 import { toErrorResponse } from '@/lib/errors/app-error';
 import { logger } from '@/lib/logger/logger';
 
-const MAX_BODY_BYTES = 500 * 1024;
 
 export async function POST(req: Request) {
   try {
     const user = await requireDbUser();
     const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) {
+    if (raw.length > SYNC_PUSH_MAX_BYTES) {
       return NextResponse.json({ error: 'Sync batch too large.', code: 'BAD_REQUEST' }, { status: 413 });
     }
     let body: unknown;

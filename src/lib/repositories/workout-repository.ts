@@ -112,6 +112,10 @@ export async function saveFinishedWorkout(ownerId: string, graph: WorkoutGraph, 
     await d.transaction('rw', d.workouts, d.workoutExercises, d.exerciseSets, async () => {
       const workout = withoutKeys(graph.workout, 'exercises');
       await d.workouts.put({ ...workout, exercises: [], ownerId: o });
+      // Editing saves the whole workout again: clear what it no longer contains.
+      const old = await d.workoutExercises.where('workout_id').equals(workout.id).primaryKeys();
+      await d.exerciseSets.where('workout_exercise_id').anyOf(old).delete();
+      await d.workoutExercises.bulkDelete(old);
       for (const we of graph.exercises) {
         const weRow = withoutKeys(we, 'sets', 'exercise');
         // Sets live in exerciseSets; the exercise row keeps an empty join slot.
@@ -127,16 +131,11 @@ export async function saveFinishedWorkout(ownerId: string, graph: WorkoutGraph, 
       {
         entity: 'workout',
         entityId: graph.workout.id,
-        operation: 'create',
+        operation: 'upsert',
         payload: {
           ...withoutKeys(graph.workout, 'exercises'),
           exercises: graph.exercises.map((we) => ({
             ...withoutKeys(we, 'sets', 'exercise'),
-            // Seed-catalog exercises never sync as items; the snapshot lets
-            // the server provision a shared stub for the FK (see apply-push).
-            exerciseSnapshot: we.exercise
-              ? { name: we.exercise.name, muscle_group: we.exercise.muscle_group }
-              : undefined,
             sets: graph.setsByExercise[we.id] ?? we.sets ?? [],
           })),
         },

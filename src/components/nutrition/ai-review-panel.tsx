@@ -8,7 +8,8 @@ import {
   confirmAiReview,
   type ResolvedFoodItem,
 } from '@/lib/ai/resolve';
-import { availableUnitsFor } from '@/lib/calculations/quantity';
+import { NumberField } from '@/components/ui/number-field';
+import { availableUnitsFor, convertQuantity } from '@/lib/calculations/quantity';
 import type { FoodItem, MealType, QuantityUnit } from '@/lib/types';
 
 const MEALS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -31,7 +32,7 @@ function FoodPicker({ rowKey, onPick, onCancel }: { rowKey: string; onPick: (foo
   const results = q.trim().length >= 2 ? searchFoodItems(q.trim()).slice(0, 6) : [];
   return (
     <div className="mt-2 rounded-xl bg-panel border border-line p-2.5">
-      <label htmlFor={`ai-pick-${rowKey}`} className="text-[14px] font-bold text-ink-2">
+      <label htmlFor={`ai-pick-${rowKey}`} className="text-[0.9375rem] font-medium">
         Which one?
       </label>
       <div className="relative mt-1">
@@ -52,14 +53,14 @@ function FoodPicker({ rowKey, onPick, onCancel }: { rowKey: string; onPick: (foo
           onClick={() => onPick(fd)}
           className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-sunk text-left"
         >
-          <span className="text-[15px] text-ink truncate">
+          <span className="text-[0.9375rem] text-ink truncate">
             {fd.name}
             {fd.source === 'recipe' ? <span className="text-ink-2"> · recipe</span> : null}
           </span>
           <Check className="w-4 h-4 text-ink shrink-0" />
         </button>
       ))}
-      <button onClick={onCancel} className="w-full py-2 text-[15px] text-ink-2 hover:text-ink">
+      <button onClick={onCancel} className="w-full py-2 text-[0.9375rem] text-ink-2 hover:text-ink">
         Cancel
       </button>
     </div>
@@ -121,13 +122,13 @@ export function AiReviewPanel({
   return (
     <div className="space-y-3" aria-live="polite">
       <div className="flex items-center justify-between">
-        <h3 className="text-[14px] font-bold text-ink">{title}</h3>
-        <button onClick={onReset} className="text-[15px] text-ink-2 hover:text-ink flex items-center gap-1">
+        <h3 className="text-[0.875rem] font-bold text-ink">{title}</h3>
+        <button onClick={onReset} className="text-[0.9375rem] text-ink-2 hover:text-ink flex items-center gap-1">
           <X className="w-3.5 h-3.5" /> Start over
         </button>
       </div>
       {notice && (
-        <p role="status" className="text-[15px] text-ink">
+        <p role="status" className="text-[0.9375rem] text-ink">
           {notice}
         </p>
       )}
@@ -141,18 +142,18 @@ export function AiReviewPanel({
             <div className="flex items-center gap-2">
               <StatusIcon status={item.status} />
               <div className="flex-1 min-w-0">
-                <div className="text-[15px] font-medium text-ink truncate">
+                <div className="text-[0.9375rem] font-medium text-ink truncate">
                   {item.selectedFood ? item.selectedFood.name : `“${item.candidate.name}”`}
                 </div>
-                <div className="text-[14px] text-ink-2">
+                <div className="text-[0.875rem] text-ink-2">
                   {item.status === 'resolved' && item.selectedFood ? 'Matched' : null}
                   {item.status === 'ambiguous' ? 'Which one? Pick below.' : null}
-                  {item.status === 'unresolved' ? 'No close match — pick or search.' : null}
-                  {item.status === 'unsupported' ? 'No nutrition data yet — pick manually.' : null}
+                  {item.status === 'unresolved' ? 'No close match. Pick one or search.' : null}
+                  {item.status === 'unsupported' ? 'No nutrition data yet. Pick one yourself.' : null}
                   {item.preparationHint ? ` · ${item.preparationHint}` : null}
-                  {portionHint ? ` · AI saw: ${portionHint} — confirm below` : null}
+                  {portionHint ? ` · looks like: ${portionHint}` : null}
                   {item.quantitySource === 'suggested' && item.enteredUnit
-                    ? ` · ~${item.candidate.quantity} ${item.enteredUnit} mapped to serving`
+                    ? ` · ~${item.candidate.quantity} ${item.enteredUnit} as one serving`
                     : null}
                 </div>
               </div>
@@ -160,7 +161,7 @@ export function AiReviewPanel({
                 <button
                   onClick={() => setPicking(picking === item.key ? null : item.key)}
                   aria-label={`Change food for ${item.selectedFood.name}`}
-                  className="w-9 h-9 flex items-center justify-center shrink-0 text-ink-2 hover:text-ink"
+                  className="btn-icon shrink-0 text-ink-2"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -168,7 +169,7 @@ export function AiReviewPanel({
               <button
                 onClick={() => removeRow(item.key)}
                 aria-label={`Remove ${item.selectedFood?.name ?? item.candidate.name}`}
-                className="w-9 h-9 flex items-center justify-center shrink-0 text-ink-2 hover:text-ink"
+                className="btn-icon shrink-0 text-ink-2"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -186,17 +187,7 @@ export function AiReviewPanel({
                   <label htmlFor={`ai-qty-${item.key}`} className="sr-only">
                     Quantity for {item.selectedFood.name}
                   </label>
-                  <input
-                    id={`ai-qty-${item.key}`}
-                    type="number"
-                    inputMode="decimal"
-                    value={item.quantity ?? ''}
-                    onChange={(e) =>
-                      updateRow(item.key, { quantity: e.target.value === '' ? null : parseFloat(e.target.value) })
-                    }
-                    placeholder={item.quantitySource === 'missing' ? 'How much?' : 'Qty'}
-                    className="field"
-                  />
+                  <NumberField id={`ai-qty-${item.key}`} value={item.quantity ?? null} onValue={(quantity) => updateRow(item.key, { quantity })} placeholder="How much?" className="field" />
                 </div>
                 <div>
                   <label htmlFor={`ai-unit-${item.key}`} className="sr-only">
@@ -205,7 +196,11 @@ export function AiReviewPanel({
                   <select
                     id={`ai-unit-${item.key}`}
                     value={item.unit && units.includes(item.unit) ? item.unit : units[0]}
-                    onChange={(e) => updateRow(item.key, { unit: e.target.value as QuantityUnit })}
+                    onChange={(e) => {
+                      const next = e.target.value as QuantityUnit;
+                      const same = item.unit && item.quantity ? convertQuantity(item.selectedFood!, item.quantity, item.unit, next) : null;
+                      updateRow(item.key, { unit: next, ...(same === null ? {} : { quantity: Number(same.toPrecision(4)) }) });
+                    }}
                     className="field w-[100px] shrink-0"
                   >
                     {units.map((u) => (
@@ -225,7 +220,7 @@ export function AiReviewPanel({
                     onClick={() => pickFood(item.key, m.food)}
                     className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-sunk text-left"
                   >
-                    <span className="text-[15px] text-ink-2 truncate">
+                    <span className="text-[0.9375rem] text-ink-2 truncate">
                       {m.food.name}
                       {m.food.source === 'recipe' ? <span className="text-ink-2"> · your recipe</span> : null}
                     </span>
@@ -234,18 +229,18 @@ export function AiReviewPanel({
               </div>
             )}
             {row?.nutrition && (
-              <p className="text-[14px] text-ink-2 mt-1.5">
+              <p className="text-[0.875rem] text-ink-2 mt-1.5">
                 {Math.round(row.nutrition.calories)} kcal · P {row.nutrition.protein_g.toFixed(1)}g · C{' '}
                 {row.nutrition.carbs_g.toFixed(1)}g · F {row.nutrition.fat_g.toFixed(1)}g
               </p>
             )}
-            {row?.error && <p className="text-[14px] text-flare mt-1.5">{row.error}</p>}
+            {row?.error && <p className="text-[0.875rem] text-flare mt-1.5">{row.error}</p>}
           </div>
         );
       })}
 
       <div>
-        <label htmlFor="ai-meal" className="text-[14px] font-bold text-ink-2">
+        <label htmlFor="ai-meal" className="text-[0.9375rem] font-medium">
           Meal
         </label>
         <select id="ai-meal" value={meal} onChange={(e) => onMealChange(e.target.value as MealType)} className="field mt-1">
@@ -259,9 +254,9 @@ export function AiReviewPanel({
 
       {preview.totals && (
         <div className="rounded-xl bg-sunk border border-line p-3">
-          <div className="text-[14px] font-bold text-ink-2 mb-1">Totals (FuelUp calculated)</div>
-          <div className="text-[15px] text-ink-2">
-            <span className="font-bold text-ink text-[16px]">{Math.round(preview.totals.calories)} kcal</span>
+          <div className="text-[0.9375rem] font-medium mb-1">Total</div>
+          <div className="text-[0.9375rem] text-ink-2">
+            <span className="font-bold text-ink text-[1rem]">{Math.round(preview.totals.calories)} kcal</span>
             {' '}· P {preview.totals.protein_g.toFixed(1)}g · C {preview.totals.carbs_g.toFixed(1)}g · F{' '}
             {preview.totals.fat_g.toFixed(1)}g
           </div>
@@ -273,10 +268,10 @@ export function AiReviewPanel({
         disabled={!preview.allValid}
         className="w-full btn py-3 min-h-[48px] disabled:opacity-40"
       >
-        Add to Food Log
+        Add to my day
       </button>
       {!preview.allValid && (
-        <p className="text-[14px] text-ink-2">Resolve every item above to enable saving. Nothing is saved until you confirm.</p>
+        <p className="text-[0.875rem] text-ink-2">Choose a food and amount for each item first.</p>
       )}
     </div>
   );

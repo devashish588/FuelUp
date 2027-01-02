@@ -9,6 +9,7 @@
 import type { FuelUpLocalDb } from '@/lib/db/local-db';
 import { getLocalDb } from '@/lib/db/local-db';
 import { repoContext } from '@/lib/repositories/base';
+import { isDeviceOwner } from '@/lib/session/owner';
 import { logger } from '@/lib/logger/logger';
 import { notifyOutboxChanged } from './notify';
 import type { SyncEntity, SyncOperation } from './sync-contracts';
@@ -38,6 +39,9 @@ export async function enqueueSyncEvent(
   input: EnqueueInput,
   db?: FuelUpLocalDb
 ): Promise<void> {
+  // Signed out, nothing uploads: signing in queues whatever is here then (see carryover). Queuing
+  // now would only grow a list that every save has to search.
+  if (isDeviceOwner(ownerId)) return;
   let ctx;
   try {
     ctx = repoContext(ownerId, db);

@@ -10,11 +10,11 @@ export function FaceRow({ label, value, unit, big, decimals, digits = 4, alert }
 }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <span className={cn('pb-1 text-[15px] font-medium', alert ? 'text-[#ffb13d]' : 'text-on-brand-2')}>{label}</span>
+      <span className={cn('pb-1 text-[0.9375rem] font-medium', alert ? 'text-[#ffb13d]' : 'text-on-brand-2')}>{label}</span>
       <span className="flex items-end gap-2">
         <Counter value={value} digits={digits} decimals={decimals} label={`${label}: ${Math.round(value * 10) / 10} ${unit}`}
-          className={cn('drum-glass rounded-md bg-black/45 px-1.5 shadow-[inset_0_3px_6px_rgb(0_0_0/0.6),inset_0_-3px_6px_rgb(0_0_0/0.35)]', big ? 'text-[64px]' : 'text-[34px]', alert ? 'text-[#ffb13d]' : 'text-on-brand')} />
-        <span aria-hidden className="w-8 pb-1 text-[14px] text-on-brand-2">{unit}</span>
+          className={cn('drum-glass rounded-md bg-black/45 px-1.5 shadow-[inset_0_3px_6px_rgb(0_0_0/0.6),inset_0_-3px_6px_rgb(0_0_0/0.35)]', big ? 'text-[min(64px,17vw)]' : 'text-[min(34px,10vw)]', alert ? 'text-[#ffb13d]' : 'text-on-brand')} />
+        <span aria-hidden className="w-8 pb-1 text-[0.875rem] text-on-brand-2">{unit}</span>
       </span>
     </div>
   );
@@ -28,11 +28,12 @@ export function Grades({ grades }: { grades: Grade[] }) {
         const fill = g.target ? Math.min(1, g.value / g.target) : 0;
         return (
           <div key={g.label}>
-            <dt className="text-[14px] text-on-brand-2">{g.label}</dt>
+            <dt className="text-[0.875rem] text-on-brand-2">{g.label}</dt>
             <dd className="mt-0.5 flex items-baseline gap-1">
-              <Counter value={g.value} digits={1} label={`${Math.round(g.value)} grams`} className="text-[24px] text-on-brand" />
-              <span className="num text-[15px] text-on-brand-2">{g.target ? `/ ${g.target} g` : 'g'}</span>
+              <Counter value={g.value} digits={1} label={`${Math.round(g.value)} grams`} className="text-[1.5rem] text-on-brand" />
+              <span className="num text-[0.9375rem] text-on-brand-2">{g.target ? `/ ${g.target} g` : 'g'}</span>
             </dd>
+            {!!g.target && g.value > g.target * 1.1 && <dd className="text-[0.875rem] font-semibold text-[#ffb13d]">{Math.round(g.value - g.target)} g over</dd>}
             {g.target !== undefined && (
               <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/50">
                 <div className="h-full origin-left rounded-full transition-transform duration-700 ease-(--settle)" style={{ transform: `scaleX(${fill})`, background: GRADE_COLOR[g.color] }} />

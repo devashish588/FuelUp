@@ -134,7 +134,7 @@ export function servingNutrition(
  * sync all work through the existing food flows unchanged.
  */
 export function materializeRecipeFoodItem(
-  recipe: Pick<Recipe, 'id' | 'name' | 'category' | 'preparation' | 'serving_description' | 'is_estimated' | 'created_at'>,
+  recipe: Pick<Recipe, 'id' | 'name' | 'category' | 'preparation' | 'serving_quantity' | 'serving_description' | 'is_estimated' | 'created_at'>,
   per100: Omit<RecipeTotals, 'is_estimated' | 'unresolved'>,
   yieldUnit: RecipeYieldUnit
 ): FoodItem {
@@ -157,6 +157,8 @@ export function materializeRecipeFoodItem(
     source: 'recipe',
     source_id: recipe.id,
     preparation: recipe.preparation,
+    // One portion is the serving the cook gave, in the yield's unit.
+    count_weight_g: recipe.serving_quantity,
     serving_description: recipe.serving_description,
     sugar_g: per100.sugar_g,
     sodium_mg: per100.sodium_mg,

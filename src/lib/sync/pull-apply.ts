@@ -319,10 +319,10 @@ async function applyRow(
             weight_kg: typeof s.weightKg === 'number' ? s.weightKg : null,
             reps: typeof s.reps === 'number' ? s.reps : null,
             duration_seconds: typeof s.durationSeconds === 'number' ? s.durationSeconds : null,
-            distance_km: typeof s.distanceMeters === 'number' ? s.distanceMeters : null,
+            distance_km: typeof s.distanceMeters === 'number' ? s.distanceMeters / 1000 : null,
             is_warmup: s.isWarmup === true,
-            is_pr: false,
-            rpe: null,
+            is_pr: s.isPr === true,
+            rpe: typeof s.rpe === 'number' ? s.rpe : null,
             created_at: str(s.createdAt, nowIsoFallback()),
           });
         }
@@ -330,6 +330,8 @@ async function applyRow(
       return true;
     }
     case 'bodyMetric':
+      // The server keeps one weigh-in a day; drop this device's copy it was merged into.
+      await d.bodyMetrics.toCollection().filter((m) => m.ownerId === o && m.date === str(row.date) && m.id !== id && !isGuarded('bodyMetric', m.id)).delete();
       await d.bodyMetrics.put({
         id,
         ownerId: o,
@@ -358,14 +360,15 @@ async function applyRow(
         target_value: num(row.targetValue, 1),
         unit: typeof row.unit === 'string' ? row.unit : 'times',
         frequency: row.frequency === 'weekly' ? 'weekly' : 'daily',
-        is_default: false,
+        is_default: row.isDefault === true,
         is_active: row.isActive !== false,
-        sort_order: 0,
+        sort_order: num(row.sortOrder, 0),
         created_at: str(row.createdAt, nowIsoFallback()),
         updated_at: str(row.updatedAt, nowIsoFallback()),
       });
       return true;
     case 'habitLog':
+      await d.habitLogs.toCollection().filter((l) => l.ownerId === o && l.habit_id === str(row.habitId) && l.date === str(row.date) && l.id !== id && !isGuarded('habitLog', l.id)).delete();
       await d.habitLogs.put({
         id,
         ownerId: o,
@@ -392,13 +395,14 @@ async function applyProfileRow(d: FuelUpLocalDb, o: string, row: Record<string, 
   await d.profiles.put({
     id: existing?.id ?? `srv-${generateId()}`,
     ownerId: o,
-    full_name: typeof row.name === 'string' && row.name ? row.name : (existing?.full_name ?? 'User'),
+    full_name: typeof row.name === 'string' && row.name ? row.name : (existing?.full_name ?? ''),
     email: typeof row.email === 'string' ? row.email : (existing?.email ?? ''),
     date_of_birth: dob,
     gender,
     activity_level: typeof row.activityLevel === 'string' && row.activityLevel ? (row.activityLevel as never) : (existing?.activity_level ?? 'moderately_active'),
     goal,
-    unit_system: existing?.unit_system ?? 'metric',
+    height_cm: typeof row.heightCm === 'number' ? row.heightCm : existing?.height_cm,
+    unit_system: row.unitSystem === 'imperial' || row.unitSystem === 'metric' ? row.unitSystem : (existing?.unit_system ?? 'metric'),
     daily_calorie_target: num(row.dailyCalorieTarget, existing?.daily_calorie_target ?? 2000),
     protein_target_g: num(row.proteinTargetG, existing?.protein_target_g ?? 150),
     carbs_target_g: num(row.carbsTargetG, existing?.carbs_target_g ?? 200),

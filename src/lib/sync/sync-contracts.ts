@@ -74,4 +74,7 @@ export interface SyncPullResponse {
 }
 
 export const SYNC_PUSH_BATCH_LIMIT = 50;
+/** Aim for batches under this; one larger event still goes, alone, up to the server's limit. */
+export const SYNC_PUSH_BATCH_BYTES = 400 * 1024;
+export const SYNC_PUSH_MAX_BYTES = 2 * 1024 * 1024;
 export const SYNC_PULL_PAGE_LIMIT = 200;

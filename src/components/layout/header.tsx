@@ -16,7 +16,7 @@ export function PageHeader({ title, showBack, rightAction, subtitle }: {
         {showBack && <button type="button" onClick={() => router.back()} aria-label="Back" className="btn-icon -ml-3"><ArrowLeft size={22} /></button>}
         <div className="min-w-0">
           <h1 className="title text-[32px]"><Letters text={title} /></h1>
-          {subtitle && <p className="mt-1 text-[15px] text-ink-2">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-[0.9375rem] text-ink-2">{subtitle}</p>}
         </div>
       </div>
       {rightAction}

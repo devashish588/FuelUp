@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Plus, Trash2 } from 'lucide-react';
 import { addDays, format, parseISO, startOfWeek } from 'date-fns';
 import { motion } from 'motion/react';
@@ -13,6 +13,7 @@ import { useProfileStore } from '@/stores/profile-store';
 import { estimatePrefix } from '@/features/nutrition';
 import { MEAL_TYPES } from '@/lib/constants';
 import { cn, formatDate, toDateString } from '@/lib/utils';
+import { useToday } from '@/lib/utils/use-today';
 import type { FoodLog } from '@/lib/types';
 
 const amount = (log: FoodLog) => {
@@ -22,8 +23,13 @@ const amount = (log: FoodLog) => {
 };
 
 export default function FoodPage() {
-  const today = toDateString();
-  const [date, setDate] = useState(today);
+  const today = useToday();
+  // Null follows today, so a screen left open overnight moves on with it.
+  const [picked, setPicked] = useState<string | null>(null);
+  const date = picked ?? today;
+  const setDate = (next: string) => setPicked(next === today ? null : next);
+  // The second tap of a double tap lands on the row that just appeared: let it pass.
+  const copied = useRef(0);
   const openFood = useLogger((s) => s.openFood);
   const profile = useProfileStore((s) => s.profile);
   const logs = useCalorieStore((s) => s.foodLogs);
@@ -60,8 +66,8 @@ export default function FoodPage() {
                   <button key={key} type="button" disabled={key > today} aria-pressed={on} aria-label={`${format(day, 'EEEE d MMMM')}${filled ? ', has food logged' : ''}`} onClick={() => setDate(key)}
                     className="relative grid h-16 place-items-center content-center gap-0.5 disabled:opacity-40">
                     {on && <motion.span layoutId="day" className="absolute inset-x-0.5 inset-y-0 rounded-xl bg-brand" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
-                    <span className={cn('relative text-[13px]', on ? 'text-on-brand-2' : 'text-ink-2')}>{format(day, 'EEEEE')}</span>
-                    <span className={cn('num relative text-[19px]', on && 'text-on-brand')}>{format(day, 'd')}</span>
+                    <span className={cn('relative text-[0.8125rem]', on ? 'text-on-brand-2' : 'text-ink-2')}>{format(day, 'EEEEE')}</span>
+                    <span className={cn('num relative text-[1.1875rem]', on && 'text-on-brand')}>{format(day, 'd')}</span>
                     <span className={cn('relative h-1 w-1 rounded-full', filled ? (on ? 'bg-hi' : 'bg-ink-2') : 'bg-transparent')} />
                   </button>
                 );
@@ -88,26 +94,26 @@ export default function FoodPage() {
             return (
               <section key={value} aria-label={label}>
                 <div className="flex min-h-12 items-center gap-3 border-b-2 border-ink">
-                  <h2 className="heading flex-1 text-[20px]">{label}</h2>
-                  {items.length > 0 && <Counter value={getMealNutrition(date, value).calories} className="text-[22px]" label={`${Math.round(getMealNutrition(date, value).calories)} kilocalories`} />}
+                  <h2 className="heading flex-1 text-[1.25rem]">{label}</h2>
+                  {items.length > 0 && <Counter value={getMealNutrition(date, value).calories} className="text-[1.375rem]" label={`${Math.round(getMealNutrition(date, value).calories)} kilocalories`} />}
                   <button type="button" aria-label={`Add to ${label.toLowerCase()}`} onClick={() => openFood({ meal: value, date })} className="btn-icon -mr-2.5"><Plus size={24} /></button>
                 </div>
                 <ul className="ledger">
                   {items.map((log) => (
                     <li key={log.id} className="flex items-center">
-                      <button type="button" onClick={() => openFood({ log })} className="ledger-row min-w-0 flex-1">
+                      <button type="button" onClick={() => { if (Date.now() - copied.current > 500) openFood({ log }); }} className="ledger-row min-w-0 flex-1">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{estimatePrefix(log.is_estimated)}{log.food_name || log.food_item?.name || 'Food'}</span>
-                          <span className="text-[14px] text-ink-2">{amount(log)}, {Math.round(log.protein_g)} g protein</span>
+                          <span className="text-[0.875rem] text-ink-2">{amount(log)}, {Math.round(log.protein_g)} g protein</span>
                         </span>
-                        <span className="num text-[19px]">{Math.round(log.calories)}</span>
+                        <span className="num text-[1.1875rem]">{Math.round(log.calories)}</span>
                       </button>
                       <button type="button" aria-label={`Remove ${log.food_name ?? 'food'}`} onClick={() => remove(log)} className="btn-icon -mr-2.5 text-ink-2"><Trash2 size={18} /></button>
                     </li>
                   ))}
                 </ul>
                 {before.length > 0 && (
-                  <button type="button" className="mt-2 flex min-h-11 items-center gap-2 text-left text-[15px] font-semibold text-ink-2" onClick={() => { put(before, date); toast(`${label} copied`); }}>
+                  <button type="button" className="mt-2 flex min-h-11 items-center gap-2 text-left text-[0.9375rem] font-semibold text-ink-2" onClick={() => { if (getLogsByMealType(date, value).length === 0) { copied.current = Date.now(); put(before, date); toast(`${label} copied`); } }}>
                     <Copy size={17} className="shrink-0" /> <span className="line-clamp-1">Same as the day before: {before.map((l) => l.food_name).join(', ')}</span>
                   </button>
                 )}

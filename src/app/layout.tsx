@@ -9,8 +9,8 @@ import { THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FuelUp: food and training in one place",
-  description: "Log food by barcode, photo or a quick pour. Train with a plan. See what your body has done.",
+  title: { default: "FuelUp: food and training in one place", template: "%s · FuelUp" },
+  description: "Log food by barcode, search or a quick pour. Train with a plan. See what your body has done.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "FuelUp" },
   icons: {
@@ -73,9 +73,9 @@ function Accounts({ children }: { children: React.ReactNode }) {
           cardBox: "!w-full !shadow-none !border-0",
           card: "!bg-transparent !shadow-none !px-0",
           footer: "!bg-transparent",
-          formButtonPrimary: "btn !text-[16px] !normal-case",
+          formButtonPrimary: "btn !text-[1rem] !normal-case",
           socialButtonsBlockButton: "!min-h-[48px]",
-          formFieldInput: "!min-h-[48px] !text-[16px]",
+          formFieldInput: "!min-h-[48px] !text-[1rem]",
         },
       }}
     >

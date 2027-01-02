@@ -38,13 +38,11 @@ export function defaultUnitFor(food: Pick<FoodItem, 'serving_unit' | 'count_weig
 /** Units the UI should offer for a food (incompatible ones excluded). */
 export function availableUnitsFor(food: Pick<FoodItem, 'serving_unit' | 'count_weight_g'>): QuantityUnit[] {
   const basis = basisUnitOf(food);
-  if (basis === 'g') {
-    return food.count_weight_g && food.count_weight_g > 0
-      ? ['g', 'kg', 'count', 'serving']
-      : ['g', 'kg', 'serving'];
-  }
-  if (basis === 'ml') return ['ml', 'L', 'serving'];
-  if (basis === 'count') return ['count', 'serving'];
+  // No "serving" where the basis is an amount: it would mean 100 g, not what anyone calls a serving.
+  const piece: QuantityUnit[] = food.count_weight_g && food.count_weight_g > 0 ? ['count'] : [];
+  if (basis === 'g') return ['g', 'kg', ...piece];
+  if (basis === 'ml') return ['ml', 'L', ...piece];
+  if (basis === 'count') return ['count'];
   return ['serving'];
 }
 
@@ -102,8 +100,8 @@ export function normalizeFoodQuantity(
     case 'count': {
       if (basis === 'count') return { ok: true, value: { value: quantity, unit: 'count' } };
       const perCount = food.count_weight_g;
-      if (basis === 'g' && perCount && perCount > 0) {
-        return { ok: true, value: { value: quantity * perCount, unit: 'g' } };
+      if ((basis === 'g' || basis === 'ml') && perCount && perCount > 0) {
+        return { ok: true, value: { value: quantity * perCount, unit: basis } };
       }
       return fail('We don’t know the weight of one piece of this food — use servings or grams.');
     }
@@ -124,4 +122,19 @@ export function scaleFactorFor(
   const basisSize = food.serving_size > 0 ? food.serving_size : 1;
   if (normalized.unit === 'serving') return normalized.value;
   return normalized.value / basisSize;
+}
+
+/** The same amount of food in another unit (100 g is 0.1 kg). Null when there is no exact way across. */
+export function convertQuantity(
+  food: Pick<FoodItem, 'serving_size' | 'serving_unit' | 'count_weight_g'>,
+  quantity: number,
+  from: QuantityUnit,
+  to: QuantityUnit
+): number | null {
+  if (from === to) return quantity;
+  const amount = normalizeFoodQuantity(food, quantity, from);
+  const one = normalizeFoodQuantity(food, 1, to);
+  if (!amount.ok || !one.ok) return null;
+  const converted = scaleFactorFor(food, amount.value) / scaleFactorFor(food, one.value);
+  return Number.isFinite(converted) ? converted : null;
 }

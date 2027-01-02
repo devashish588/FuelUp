@@ -1,246 +1,106 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Download, Upload, ShieldCheck, AlertTriangle } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { Download, Upload } from 'lucide-react';
+import { Sheet } from '@/components/ui/sheet';
+import { toast } from '@/components/ui/toast';
+import { BACKUP_MAX_BYTES, backupFileName, buildBackupSnapshot, getBackupMeta, parseBackupFile, previewBackup, restoreBackup, setBackupMeta, type BackupPreview } from '@/lib/backup/backup';
+import { loadAllStores } from '@/lib/session/load-stores';
 import { useSessionStore } from '@/lib/session/session-store';
-import { useProfileStore } from '@/stores/profile-store';
-import { useCalorieStore } from '@/stores/calorie-store';
-import { useRecipeStore } from '@/stores/recipe-store';
-import { useMetricsStore } from '@/stores/metrics-store';
-import { useExerciseStore } from '@/stores/exercise-store';
-import { useHabitStore } from '@/stores/habit-store';
-import { useEnergyStore } from '@/stores/energy-store';
-import {
-  BACKUP_MAX_BYTES,
-  backupFileName,
-  buildBackupSnapshot,
-  getBackupMeta,
-  parseBackupFile,
-  previewBackup,
-  restoreBackup,
-  setBackupMeta,
-  type BackupPreview,
-} from '@/lib/backup/backup';
 import type { BackupEnvelope } from '@/lib/validation/backup';
 import { formatDate } from '@/lib/utils';
 
-type Phase =
-  | { name: 'idle' }
-  | { name: 'reading' }
-  | { name: 'preview'; envelope: BackupEnvelope; summary: BackupPreview }
-  | { name: 'restoring'; stage: string; done: number; total: number }
-  | { name: 'done'; imported: number; skipped: number }
-  | { name: 'error'; message: string };
-
-/**
- * Settings → Data & Privacy → backup. Export downloads a versioned JSON
- * file locally (never uploaded anywhere); import validates → previews →
- * confirms → replaces local data transactionally. Images/AI state are not
- * part of backups; secrets never are.
- */
+/** Save a copy of everything to a file, or put one back. The file never goes through a server. */
 export function BackupPanel() {
-  const [phase, setPhase] = useState<Phase>({ name: 'idle' });
-  const [busy, setBusy] = useState(false);
+  const ownerId = useSessionStore((s) => s.ownerId);
+  const signedIn = useSessionStore((s) => s.mode === 'user');
+  const [found, setFound] = useState<{ envelope: BackupEnvelope; summary: BackupPreview; dropped: number } | null>(null);
+  const [busy, setBusy] = useState<'export' | 'read' | 'restore' | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [lastExport, setLastExport] = useState<string | null>(() => getBackupMeta().lastExportAt);
-  const fileRef = useRef<HTMLInputElement | null>(null);
+  const file = useRef<HTMLInputElement>(null);
 
-  const ownerId = useSessionStore.getState().ownerId;
-
-  const download = (filename: string, text: string) => {
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExport = async () => {
+  const save = async () => {
     if (busy || !ownerId) return;
-    setBusy(true);
+    setBusy('export');
+    setError(null);
     try {
       const envelope = await buildBackupSnapshot(ownerId);
-      download(backupFileName(envelope.exportedAt), JSON.stringify(envelope));
+      const url = URL.createObjectURL(new Blob([JSON.stringify(envelope)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = backupFileName(envelope.exportedAt);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       const at = new Date().toISOString();
       setBackupMeta({ lastExportAt: at });
       setLastExport(at);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reloadStores = async () => {
-    const id = useSessionStore.getState().ownerId;
-    if (!id) return;
-    await Promise.all([
-      useProfileStore.getState().load(id),
-      useCalorieStore.getState().load(id),
-      useRecipeStore.getState().load(id),
-      useMetricsStore.getState().load(id),
-      useExerciseStore.getState().load(id),
-      useHabitStore.getState().load(id),
-      useEnergyStore.getState().load(id),
-    ]);
-  };
-
-  const handleFile = async (file: File | undefined) => {
-    if (!file || busy) return;
-    setBusy(true);
-    setPhase({ name: 'reading' });
-    try {
-      if (file.size > BACKUP_MAX_BYTES) {
-        setPhase({ name: 'error', message: 'That backup file is too large (over 10 MB).' });
-        return;
-      }
-      const text = await file.text();
-      const parsed = parseBackupFile(text);
-      if (!parsed.ok) {
-        setPhase({ name: 'error', message: parsed.error });
-        return;
-      }
-      setPhase({ name: 'preview', envelope: parsed.envelope, summary: previewBackup(parsed.envelope) });
+      toast('Backup saved to your downloads');
     } catch {
-      setPhase({ name: 'error', message: 'That file could not be read.' });
+      setError("The backup couldn't be made. Your data is still here; please try again.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const handleRestore = async (envelope: BackupEnvelope) => {
-    if (busy || !ownerId) return;
-    setBusy(true);
-    setPhase({ name: 'restoring', stage: 'Validating', done: 0, total: 1 });
+  const read = async (chosen: File | undefined) => {
+    if (!chosen || busy) return;
+    setBusy('read');
+    setError(null);
     try {
-      const { counts, skipped } = await restoreBackup(ownerId, envelope, undefined, (stage, done, total) =>
-        setPhase({ name: 'restoring', stage, done, total })
-      );
-      await reloadStores();
-      const total = Object.values(counts).reduce((s, n) => s + n, 0);
-      setBackupMeta({ lastImportAt: new Date().toISOString(), lastImportCounts: counts });
-      setPhase({ name: 'done', imported: total, skipped });
-    } catch (error) {
-      // Transactional restore: validation runs first and the write is one
-      // Dexie transaction, so failure leaves current data intact.
-      setPhase({
-        name: 'error',
-        message: error instanceof Error ? error.message : 'Restore failed. Your current data is unchanged.',
-      });
+      if (chosen.size > BACKUP_MAX_BYTES) return setError('That file is over 10 MB, too large to be a FuelUp backup.');
+      const parsed = parseBackupFile(await chosen.text());
+      if (!parsed.ok) return setError(parsed.error);
+      setFound({ envelope: parsed.envelope, summary: previewBackup(parsed.envelope), dropped: parsed.dropped });
+    } catch {
+      setError("That file couldn't be read.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const reset = () => setPhase({ name: 'idle' });
+  const restore = async () => {
+    if (!found || busy || !ownerId) return;
+    setBusy('restore');
+    try {
+      const { counts } = await restoreBackup(ownerId, found.envelope);
+      await loadAllStores(ownerId);
+      setBackupMeta({ lastImportAt: new Date().toISOString(), lastImportCounts: counts });
+      toast('Backup restored');
+    } catch {
+      // One transaction: it all went in, or nothing did.
+      setError("The backup couldn't be restored. Nothing was changed.");
+    } finally {
+      setFound(null);
+      setBusy(null);
+    }
+  };
 
   return (
-    <Card>
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-9 h-9 rounded-lg bg-hi/25 flex items-center justify-center">
-          <ShieldCheck className="w-4 h-4 text-ink" />
-        </div>
-        <div>
-          <span className="text-[14px] font-medium text-ink block">Backup &amp; Restore</span>
-          <span className="text-[14px] text-ink-2">
-            {lastExport ? `Last export ${formatDate(lastExport)}` : 'Versioned local backup'}
-          </span>
-        </div>
+    <div>
+      <p className="text-ink-2">Keep a copy of your log in a file. {lastExport ? `You last saved one ${formatDate(lastExport).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}.` : 'You haven’t saved one yet.'}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" className="btn-quiet" disabled={!!busy} onClick={() => void save()}><Download size={18} /> {busy === 'export' ? 'Saving…' : 'Save a backup'}</button>
+        <button type="button" className="btn-quiet" disabled={!!busy} onClick={() => file.current?.click()}><Upload size={18} /> {busy === 'read' ? 'Reading…' : 'Restore one'}</button>
       </div>
-      <p className="text-[14px] text-ink-2 leading-relaxed mb-3">
-        Export a copy of your FuelUp data before resetting. Your backup stays on your device —
-        it is never uploaded. Restore replaces local data; pending unsynced changes are discarded.
-      </p>
-
-      {phase.name === 'idle' || phase.name === 'reading' || phase.name === 'error' ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={handleExport} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold disabled:opacity-50">
-            <Download className="w-4 h-4" /> {phase.name === 'reading' ? 'Reading…' : 'Export'}
-          </button>
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line flex items-center justify-center gap-2 text-[15px] font-bold disabled:opacity-50">
-            <Upload className="w-4 h-4" /> Import
-          </button>
-        </div>
-      ) : null}
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        aria-label="Choose a FuelUp backup file"
-        onChange={(e) => {
-          void handleFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
-
-      <div aria-live="polite">
-        {phase.name === 'error' && (
-          <div role="alert" className="rounded-xl bg-panel border border-ink p-3 mt-3 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-flare shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p className="text-[15px] text-ink">{phase.message}</p>
-              <button onClick={reset} className="mt-2 text-[15px] font-bold text-ink underline">Back</button>
-            </div>
-          </div>
-        )}
-
-        {phase.name === 'preview' && (
-          <div className="rounded-xl bg-sunk border border-line p-3 mt-3">
-            <p className="text-[15px] font-bold text-ink">FuelUp Backup</p>
-            <p className="text-[14px] text-ink-2 mt-0.5">
-              Exported {formatDate(phase.summary.exportedAt)} · version {phase.summary.version}
-            </p>
-            <p className="text-[14px] text-ink-2">Contains:</p>
-            <ul className="mt-1 space-y-0.5">
-              {phase.summary.counts.map((c) => (
-                <li key={c.label} className="text-[15px] text-ink-2">
-                  {c.count.toLocaleString()} {c.label}
-                </li>
-              ))}
-              {phase.summary.counts.length === 0 && (
-                <li className="text-[15px] text-ink-2">Empty backup (no rows).</li>
-              )}
+      <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Choose a FuelUp backup file" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
+      {error && <p role="alert" className="mt-3 text-[0.9375rem] text-flare">{error}</p>}
+      <Sheet open={!!found} onClose={() => { if (busy !== 'restore') setFound(null); }} title="Restore this backup?">
+        {found && (
+          <div className="grid gap-5">
+            <p>Saved {formatDate(found.summary.exportedAt).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}. It holds:</p>
+            <ul className="ledger border-y border-line">
+              {found.summary.counts.map((c) => <li key={c.label} className="ledger-row min-h-11 py-0"><span className="flex-1">{c.label[0].toUpperCase() + c.label.slice(1)}</span><span className="num text-[1.125rem]">{c.count.toLocaleString()}</span></li>)}
+              {found.summary.counts.length === 0 && <li className="py-3 text-ink-2">Nothing. This backup is empty.</li>}
             </ul>
-            <p className="text-[14px] text-flare mt-2">
-              Restore replaces all local data for this device. This cannot be undone.
-            </p>
-            <div className="grid grid-cols-2 gap-2 mt-3">
-              <button onClick={reset} disabled={busy} className="py-3 min-h-[48px] rounded-xl bg-sunk text-ink-2 border border-line text-[15px] font-bold disabled:opacity-50">
-                Cancel
-              </button>
-              <button onClick={() => handleRestore(phase.envelope)} disabled={busy} className="btn py-3 min-h-[48px] text-[15px]">
-                Restore
-              </button>
+            {found.dropped > 0 && <p className="text-[0.9375rem] text-ink-2">{found.dropped} damaged {found.dropped === 1 ? 'entry' : 'entries'} can’t be read and will be left out.</p>}
+            <p className="text-flare">It replaces everything logged on this device{signedIn ? ' and in your account' : ''}. You can’t undo that.</p>
+            <div className="grid gap-3">
+              <button type="button" className="btn" disabled={!!busy} onClick={() => void restore()}>{busy === 'restore' ? 'Restoring…' : 'Replace my data'}</button>
+              <button type="button" className="btn-quiet" disabled={!!busy} onClick={() => setFound(null)}>Cancel</button>
             </div>
           </div>
         )}
-
-        {phase.name === 'restoring' && (
-          <div className="rounded-xl bg-sunk border border-line p-3 mt-3">
-            <p className="text-[15px] font-bold text-ink">Restoring FuelUp…</p>
-            <p role="status" className="text-[15px] text-ink-2 mt-1">
-              {phase.stage} ({phase.done}/{phase.total})
-            </p>
-            <div className="h-1.5 rounded-full bg-sunk mt-2 overflow-hidden" aria-hidden>
-              <div
-                className="h-full bg-brand transition-all"
-                style={{ width: `${phase.total > 0 ? Math.round((phase.done / phase.total) * 100) : 0}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {phase.name === 'done' && (
-          <div className="rounded-xl bg-panel border border-ink p-3 mt-3">
-            <p className="text-[15px] font-bold text-ink">Restore complete.</p>
-            <p className="text-[15px] text-ink-2 mt-1">{phase.imported.toLocaleString()} records restored. Your dashboard, history, and analytics are rebuilt from this data.</p>
-            {phase.skipped > 0 && (
-              <p className="text-[15px] text-ink mt-1">{phase.skipped} records skipped — their ids already belong to another local user.</p>
-            )}
-            <button onClick={reset} className="mt-2 text-[15px] font-bold text-ink underline">Done</button>
-          </div>
-        )}
-      </div>
-    </Card>
+      </Sheet>
+    </div>
   );
 }

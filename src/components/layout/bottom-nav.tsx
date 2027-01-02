@@ -15,7 +15,7 @@ export function BottomNav() {
     const active = pathname.startsWith(path);
     return (
       <Link key={path} href={path} aria-current={active ? 'page' : undefined}
-        className={cn('relative flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] transition-colors', active ? 'font-bold text-ink' : 'font-medium text-ink-2')}>
+        className={cn('relative flex h-14 flex-col items-center justify-center gap-0.5 text-[0.75rem] transition-colors', active ? 'font-bold text-ink' : 'font-medium text-ink-2')}>
         {active && <motion.span layoutId="nav-mark" className="absolute top-0 h-[4px] w-9 rounded-b-full bg-hi" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />}
         <Icon size={23} strokeWidth={active ? 2.3 : 1.8} />
         {label}

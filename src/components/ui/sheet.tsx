@@ -77,7 +77,7 @@ export function Sheet({ open, onClose, title, children, footer, tall, flush }: {
             <div className="shrink-0 touch-none select-none px-5 pt-2.5" onPointerDown={(e) => drag.start(e)}>
               <div className="mx-auto h-1 w-10 rounded-full bg-line lg:hidden" />
               <div className="flex min-h-14 items-center justify-between gap-3">
-                <h2 id={titleId} className="heading text-[20px]">{title}</h2>
+                <h2 id={titleId} className="heading text-[1.25rem]">{title}</h2>
                 <button type="button" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} aria-label="Close" className="btn-icon -mr-2.5"><X size={22} /></button>
               </div>
             </div>

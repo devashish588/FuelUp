@@ -18,11 +18,12 @@ import { useProfileStore } from '@/stores/profile-store';
 import { useWorkoutPlannerStore } from '@/stores/workout-planner-store';
 import { MEAL_TYPES } from '@/lib/constants';
 import { cn, toDateString } from '@/lib/utils';
+import { useToday } from '@/lib/utils/use-today';
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 export default function TodayPage() {
-  const today = toDateString();
+  const today = useToday();
   const { openFood, openWeight } = useLogger();
   useCalorieStore((s) => s.foodLogs);
   const { getLogsByMealType, getMealNutrition } = useCalorieStore();
@@ -50,9 +51,9 @@ export default function TodayPage() {
                   <button type="button" onClick={() => openFood({ meal: value })} className="ledger-row" aria-label={`Add to ${label.toLowerCase()}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{label}</span>
-                      {names.length > 0 && <span className="block truncate text-[14px] text-ink-2">{names.join(', ')}</span>}
+                      {names.length > 0 && <span className="block truncate text-[0.875rem] text-ink-2">{names.join(', ')}</span>}
                     </span>
-                    {names.length > 0 && <Counter value={getMealNutrition(today, value).calories} className="text-[21px]" />}
+                    {names.length > 0 && <Counter value={getMealNutrition(today, value).calories} className="text-[1.3125rem]" />}
                     <Plus size={22} className="text-ink-2" />
                   </button>
                 </li>
@@ -106,20 +107,20 @@ function GaugeText({ wet, eaten, target, macros }: { wet: boolean; eaten: number
   return (
     <div className="px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-6 lg:px-8">
       <div className="flex min-h-11 items-center justify-between">
-        <p className="text-[16px] font-semibold">{format(new Date(), 'EEEE d MMMM')}</p>
-        {wet ? <span className="h-11 w-11" /> : <Link href="/settings" aria-label="Settings" className="btn-icon -mr-2.5 text-on-brand"><Settings size={22} /></Link>}
+        <p className="text-[1rem] font-semibold">{format(new Date(), 'EEEE d MMMM')}</p>
+        {wet ? <span className="btn-icon -mr-2.5"><Settings size={22} /></span> : <Link href="/settings" aria-label="Settings" className="btn-icon -mr-2.5 text-on-brand"><Settings size={22} /></Link>}
       </div>
       <div className="mt-5 lg:flex lg:items-end lg:justify-between">
         <div>
-          <Counter value={Math.abs(target - eaten)} className="-ml-1 text-[118px] font-bold lg:text-[150px]" label={`${Math.abs(target - eaten)} kilocalories ${over ? 'over' : 'left'}`} />
-          <p className="title -mt-1 text-[24px]">{over ? 'kcal over' : 'kcal left'}</p>
-          <p className="mt-2 text-[16px]"><Counter value={eaten} label={String(eaten)} /> eaten of {target.toLocaleString()}</p>
+          <Counter value={Math.abs(target - eaten)} className="-ml-1 text-[min(118px,34vw)] font-bold lg:text-[150px]" label={`${Math.abs(target - eaten)} kilocalories ${over ? 'over' : 'left'}`} />
+          <p className="title -mt-1 text-[1.5rem]">{over ? 'kcal over' : 'kcal left'}</p>
+          <p className="mt-2 text-[1rem]"><Counter value={eaten} label={String(eaten)} /> eaten of {target.toLocaleString()}</p>
         </div>
         <dl className="mt-9 grid grid-cols-3 gap-5 lg:mt-0 lg:w-[440px]">
           {macros.map(([label, value, goal]) => (
             <div key={label}>
-              <dt className="text-[15px] font-medium">{label}</dt>
-              <dd className="mt-0.5"><Counter value={value} className="text-[26px]" label={`${Math.round(value)}`} /><span className="num text-[16px]"> / {goal} g</span></dd>
+              <dt className="text-[0.9375rem] font-medium">{label}</dt>
+              <dd className="mt-0.5"><Counter value={value} className="text-[1.625rem]" label={`${Math.round(value)}`} /><span className="num text-[1rem]"> / {goal} g</span>{goal > 0 && value > goal * 1.1 && <span className="block text-[0.875rem] font-semibold">{Math.round(value - goal)} g over</span>}</dd>
               <div aria-hidden className="mt-2 h-[7px] overflow-hidden rounded-full bg-current/25">
                 <div className="h-full w-full origin-left rounded-full bg-current transition-transform duration-700 ease-(--glide)" style={{ transform: `scaleX(${goal > 0 ? Math.min(1, value / goal) : 0})` }} />
               </div>
@@ -147,8 +148,8 @@ function NextWorkout({ today }: { today: string }) {
     <Section title="Training">
       <Link href="/exercise" className="card flex items-center gap-4 p-4">
         <span className="min-w-0 flex-1">
-          <span className="heading block text-[22px]">{title}</span>
-          <span className="mt-1 line-clamp-2 block text-[15px] text-ink-2">{detail}</span>
+          <span className="heading block text-[1.375rem]">{title}</span>
+          <span className="mt-1 line-clamp-2 block text-[0.9375rem] text-ink-2">{detail}</span>
         </span>
         <span className={cn(active || (done.length === 0 && names.length > 0) ? 'btn' : 'btn-quiet')}>{action}</span>
       </Link>

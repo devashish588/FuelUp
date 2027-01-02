@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Fuel, Minus, Plus, Star } from 'lucide-react';
 import { useCalorieStore } from '@/stores/calorie-store';
+import { NumberField } from '@/components/ui/number-field';
+import { convertQuantity } from '@/lib/calculations/quantity';
 import { availableUnitsFor, calculateNutritionForQuantity, defaultUnitFor, estimatePrefix } from '@/features/nutrition';
 import { MEAL_TYPES } from '@/lib/constants';
 import { LOCAL_OWNER_ID } from '@/config/app';
@@ -12,13 +14,19 @@ import type { FoodItem, FoodLog, MealType, QuantityUnit } from '@/lib/types';
 
 const UNIT_LABEL: Record<QuantityUnit, string> = { g: 'grams', kg: 'kg', ml: 'ml', L: 'litres', count: 'portions', serving: 'servings' };
 const stepFor = (unit: QuantityUnit) => (unit === 'g' || unit === 'ml' ? 5 : unit === 'kg' || unit === 'L' ? 0.05 : 0.5);
-const tidy = (n: number) => String(Math.round(n * 100) / 100);
+/** Two decimals, or three significant figures for the very small: 5 g is 0.005 kg, not 0.01. */
+const tidy = (n: number) => (n >= 1 ? Math.round(n * 100) / 100 : Number(n.toPrecision(3)));
+/** More than this in one entry is a slipped decimal, not a meal. */
+const MOST_KCAL = 10_000;
 
 /** What you last had, or one portion, or 100 g. */
-function startingPortion(food: FoodItem, last?: FoodLog): { quantity: string; unit: QuantityUnit } {
+function startingPortion(food: FoodItem, last?: FoodLog): { quantity: number; unit: QuantityUnit } {
   const units = availableUnitsFor(food);
   if (last?.quantity != null && last.quantity_unit && units.includes(last.quantity_unit)) return { quantity: tidy(last.quantity), unit: last.quantity_unit };
-  if (units.includes('count') && food.count_weight_g) return { quantity: '1', unit: 'count' };
+  // Logged in a unit no longer offered ("servings" of 100 g): show the same amount in one that is.
+  const same = last?.quantity != null && last.quantity_unit ? convertQuantity(food, last.quantity, last.quantity_unit, units[0]) : null;
+  if (same) return { quantity: tidy(same), unit: units[0] };
+  if (units.includes('count')) return { quantity: 1, unit: 'count' };
   return { quantity: tidy(food.serving_size), unit: defaultUnitFor(food) };
 }
 
@@ -32,28 +40,26 @@ export function Portion({ food, meal, date, editing, onMeal, onDone }: {
     const last = editing ?? [...useCalorieStore.getState().foodLogs].filter((l) => l.food_item_id === food.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     return startingPortion(food, last);
   });
-  const [quantity, setQuantity] = useState(start.quantity);
+  const [amount, setAmount] = useState<number | null>(start.quantity);
   const [unit, setUnit] = useState<QuantityUnit>(start.unit);
-  const amount = parseFloat(quantity);
-  const result = calculateNutritionForQuantity(food, Number.isFinite(amount) ? amount : 0, unit);
+  const result = calculateNutritionForQuantity(food, amount ?? 0, unit);
   const n = result.ok ? result.nutrition : null;
+  const tooMuch = !!n && n.calories > MOST_KCAL;
+  // An impossible amount reads as empty rather than running the drums off the edge.
+  const face = tooMuch ? null : n;
   const favourite = isFavorite(food.id);
   const mealLabel = MEAL_TYPES.find((m) => m.value === meal)!.label.toLowerCase();
 
-  const add = (by: number) => setQuantity((q) => tidy(Math.max(0, (parseFloat(q) || 0) + by)));
+  const add = (by: number) => setAmount((q) => tidy(Math.max(0, (q ?? 0) + by)));
   const changeUnit = (next: QuantityUnit) => {
-    // Keep the same amount of food when switching between pieces and grams.
-    const each = food.count_weight_g;
-    if (each && amount > 0 && unit !== next) {
-      if (unit === 'count' && next === 'g') setQuantity(tidy(amount * each));
-      else if (unit === 'g' && next === 'count') setQuantity(tidy(Math.max(0.5, Math.round((amount / each) * 2) / 2)));
-      else setQuantity(next === 'g' || next === 'ml' ? '100' : '1');
-    }
+    // The food on the plate doesn't change, only how it's counted.
+    const same = amount ? convertQuantity(food, amount, unit, next) : null;
+    setAmount(same === null ? (next === 'g' || next === 'ml' ? 100 : 1) : tidy(same));
     setUnit(next);
   };
 
   const save = () => {
-    if (!n) return;
+    if (!n || !amount || tooMuch) return;
     const entry = {
       food_item_id: food.id, food_item: food, food_name: food.name, is_estimated: food.is_estimated ?? false,
       meal_type: meal, quantity: amount, quantity_unit: unit, servings: n.servings,
@@ -70,12 +76,12 @@ export function Portion({ food, meal, date, editing, onMeal, onDone }: {
     <div className="grid gap-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="heading text-[19px]">{estimatePrefix(food.is_estimated)}{food.name}</p>
-          <p className="text-[15px] text-ink-2">
+          <p className="heading text-[1.1875rem]">{estimatePrefix(food.is_estimated)}{food.name}</p>
+          <p className="text-[0.9375rem] text-ink-2">
             {[food.brand, food.serving_description || `${food.calories_per_serving} kcal per ${food.serving_size} ${food.serving_unit}`, food.is_estimated && 'approximate'].filter(Boolean).join(' · ')}
           </p>
           {food.source_id?.startsWith('off:') && (
-            <p className="text-[14px] text-ink-2">Data from <a className="underline underline-offset-2" href={`https://world.openfoodfacts.org/product/${food.barcode}`} target="_blank" rel="noreferrer">Open Food Facts</a></p>
+            <p className="text-[0.875rem] text-ink-2">Data from <a className="underline underline-offset-2" href={`https://world.openfoodfacts.org/product/${food.barcode}`} target="_blank" rel="noreferrer">Open Food Facts</a></p>
           )}
         </div>
         <button type="button" className="btn-icon -mr-2.5" aria-pressed={favourite} aria-label={favourite ? 'Remove from saved foods' : 'Save this food'} onClick={() => toggleFavorite(food.id)}>
@@ -84,18 +90,18 @@ export function Portion({ food, meal, date, editing, onMeal, onDone }: {
       </div>
 
       <PumpFace className="grid gap-4">
-        <FaceRow label="Energy" value={n?.calories ?? 0} unit="kcal" big digits={3} />
+        <FaceRow label="Energy" value={face?.calories ?? 0} unit="kcal" big digits={3} />
         <Grades grades={[
-          { label: 'Protein', value: n?.protein_g ?? 0, color: 'protein' },
-          { label: 'Carbs', value: n?.carbs_g ?? 0, color: 'carbs' },
-          { label: 'Fat', value: n?.fat_g ?? 0, color: 'fat' },
+          { label: 'Protein', value: face?.protein_g ?? 0, color: 'protein' },
+          { label: 'Carbs', value: face?.carbs_g ?? 0, color: 'carbs' },
+          { label: 'Fat', value: face?.fat_g ?? 0, color: 'fat' },
         ]} />
       </PumpFace>
 
       <div className="grid gap-3">
         <div className="flex items-center gap-2">
           <button type="button" className="btn-quiet w-13 p-0" aria-label="Less" onClick={() => add(-stepFor(unit))}><Minus size={20} /></button>
-          <input type="number" inputMode="decimal" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} onFocus={(e) => e.target.select()} aria-label={`Amount in ${UNIT_LABEL[unit]}`} className="field num min-w-0 flex-1 text-center text-[24px]" />
+<NumberField value={amount} onValue={setAmount} aria-label={`Amount in ${UNIT_LABEL[unit]}`} className="field num min-w-0 flex-1 text-center text-[1.5rem]" />
           <button type="button" className="btn-quiet w-13 p-0" aria-label="More" onClick={() => add(stepFor(unit))}><Plus size={20} /></button>
           <select value={unit} onChange={(e) => changeUnit(e.target.value as QuantityUnit)} aria-label="Unit" className="field w-28">
             {availableUnitsFor(food).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
@@ -110,8 +116,9 @@ export function Portion({ food, meal, date, editing, onMeal, onDone }: {
         ))}
       </div>
 
-      {!result.ok && quantity !== '' && <p role="alert" className="text-[15px] text-flare">{result.reason}</p>}
-      <button type="button" className="btn" disabled={!n || !(amount > 0)} onClick={save}>{editing ? 'Save changes' : `Add to ${mealLabel}`}</button>
+      {!result.ok && amount !== null && amount > 0 && <p role="alert" className="text-[0.9375rem] text-flare">{result.reason}</p>}
+      {tooMuch && <p role="alert" className="text-[0.9375rem] text-flare">That is {Math.round(n.calories).toLocaleString()} kcal. Check the amount and unit.</p>}
+      <button type="button" className="btn" disabled={!n || !amount || tooMuch} onClick={save}>{editing ? 'Save changes' : `Add to ${mealLabel}`}</button>
     </div>
   );
 }

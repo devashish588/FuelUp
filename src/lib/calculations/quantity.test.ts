@@ -46,9 +46,9 @@ describe('basisUnitOf', () => {
   });
 
   it('offers only compatible units', () => {
-    expect(availableUnitsFor(food())).toEqual(['g', 'kg', 'serving']);
-    expect(availableUnitsFor(food({ count_weight_g: 50 }))).toEqual(['g', 'kg', 'count', 'serving']);
-    expect(availableUnitsFor(food({ serving_unit: 'ml' }))).toEqual(['ml', 'L', 'serving']);
+    expect(availableUnitsFor(food())).toEqual(['g', 'kg']);
+    expect(availableUnitsFor(food({ count_weight_g: 50 }))).toEqual(['g', 'kg', 'count']);
+    expect(availableUnitsFor(food({ serving_unit: 'ml' }))).toEqual(['ml', 'L']);
     expect(availableUnitsFor(food({ serving_unit: 'serving' }))).toEqual(['serving']);
   });
 });

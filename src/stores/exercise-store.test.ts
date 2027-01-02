@@ -104,9 +104,10 @@ describe('set logging regression (Wiki MVP)', () => {
       set_number: 2, weight_kg: 60, reps: 7, duration_seconds: null, distance_km: null,
       is_warmup: false, is_pr: false, rpe: null,
     });
-    const [first, second] = store().activeWorkout!.exercises[0].sets;
+    // A new exercise starts with one blank set; two were added.
+    const [blank, first, second] = store().activeWorkout!.exercises[0].sets;
     store().removeSet(weId, first.id);
-    expect(store().activeWorkout!.exercises[0].sets.map((s) => s.id)).toEqual([second.id]);
+    expect(store().activeWorkout!.exercises[0].sets.map((s) => s.id)).toEqual([blank.id, second.id]);
     store().addExerciseToWorkout('ex-1');
     expect(store().activeWorkout!.exercises).toHaveLength(2);
     store().removeExerciseFromWorkout(weId);

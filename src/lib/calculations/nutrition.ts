@@ -7,31 +7,47 @@
 // recommendation-engine.
 // =============================================
 import { calculateBMI } from './metrics';
-import { calculateBMR, calculateTDEE, resolveGoalAdjustment } from './energy';
+import { ADULT_AGE, adjustmentForGoal, calculateBMR, calculateTDEE, resolveGoalAdjustment } from './energy';
 import type { EnergyInput } from './energy';
 import { normalizeFoodQuantity, scaleFactorFor } from './quantity';
 import type { DailyNutrition, FoodItem, FoodLog, GoalType, MealType, QuantityUnit, Recommendation } from '@/lib/types';
 
-export function calculateMacroTargets(dailyCalories: number, weightKg: number, goal: GoalType) {
-  // Phase 7: maintain + custom use the recomp protein factor (2.0 g/kg) —
-  // maintenance-oriented targets, never a directed deficit/surplus.
-  const protein_g = Math.round(weightKg * (goal === 'cut' ? 2.2 : goal === 'bulk' ? 1.8 : 2.0));
+const PROTEIN_PER_KG: Record<GoalType, number> = { cut: 2.2, bulk: 1.8, recomp: 2, maintain: 1.6, custom: 2 };
+/** Protein never takes more than this share of the day's calories. */
+const MAX_PROTEIN_SHARE = 0.4;
+
+/**
+ * Protein follows the weight that needs it. Above BMI 25 only a quarter of the extra
+ * weight counts (the usual adjusted-weight rule); body fat doesn't need 2 g per kg.
+ */
+export function proteinWeightKg(weightKg: number, heightCm?: number | null): number {
+  if (!heightCm) return Math.min(weightKg, 100);
+  const lean = 25 * (heightCm / 100) ** 2;
+  return weightKg > lean ? lean + (weightKg - lean) * 0.25 : weightKg;
+}
+
+export function calculateMacroTargets(dailyCalories: number, weightKg: number, goal: GoalType, heightCm?: number | null) {
+  const wanted = proteinWeightKg(weightKg, heightCm) * PROTEIN_PER_KG[goal];
+  const protein_g = Math.round(Math.min(wanted, (dailyCalories * MAX_PROTEIN_SHARE) / 4));
   const fat_g = Math.round((dailyCalories * 0.25) / 9);
-  const carbs_g = Math.max(Math.round((dailyCalories - protein_g * 4 - fat_g * 9) / 4), 50);
+  const carbs_g = Math.max(Math.round((dailyCalories - protein_g * 4 - fat_g * 9) / 4), 0);
   return { protein_g, carbs_g, fat_g };
 }
 
-export function generateRecommendation(metrics: EnergyInput & { body_fat_percentage: number | null }): Recommendation {
+/** `chosen` is the goal someone picked; without it one is suggested from body fat or BMI. */
+export function generateRecommendation(metrics: EnergyInput & { body_fat_percentage: number | null }, chosen?: GoalType): Recommendation {
   const tdee = calculateTDEE(metrics);
   const bmr = calculateBMR(metrics);
   const bmi = calculateBMI(metrics.weight_kg, metrics.height_cm);
-  const { goal, reason, calorieAdjustment } = resolveGoalAdjustment({
-    gender: metrics.gender,
-    body_fat_percentage: metrics.body_fat_percentage,
-    bmi,
-  });
+  const young = metrics.age < ADULT_AGE;
+  const suggested = young
+    ? { goal: 'maintain' as const, reason: 'Under 18, FuelUp aims for what your body uses while you grow.', calorieAdjustment: 0 }
+    : resolveGoalAdjustment({ gender: metrics.gender, body_fat_percentage: metrics.body_fat_percentage, bmi });
+  const goal = chosen ?? suggested.goal;
+  const calorieAdjustment = goal === suggested.goal ? suggested.calorieAdjustment : adjustmentForGoal(goal, { ...metrics, bmi });
+  const { reason } = suggested;
   const daily_calories = Math.max(tdee + calorieAdjustment, 1200);
-  const { protein_g, carbs_g, fat_g } = calculateMacroTargets(daily_calories, metrics.weight_kg, goal);
+  const { protein_g, carbs_g, fat_g } = calculateMacroTargets(daily_calories, metrics.weight_kg, goal, metrics.height_cm);
   return { goal, reason, daily_calories, protein_g, carbs_g, fat_g, tdee, bmr: Math.round(bmr), bmi };
 }
 

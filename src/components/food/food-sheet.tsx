@@ -1,11 +1,15 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Camera, ChefHat, PenLine, ScanBarcode, Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Camera, ChefHat, Globe, PenLine, ScanBarcode, Search } from 'lucide-react';
 import { useCalorieStore } from '@/stores/calorie-store';
 import { useRecipeStore } from '@/stores/recipe-store';
 import { useLogger, type FoodRequest, type FoodStart } from '@/stores/logger-store';
 import { AiFoodLogger } from '@/components/nutrition/ai-food-logger';
 import { RecipeBuilderModal } from '@/components/nutrition/recipe-builder';
+import { confirmSheet } from '@/components/ui/confirm';
+import { ACCOUNTS_ENABLED } from '@/lib/auth/enabled';
+import { searchOnline, type NewFood, type OnlineSearch } from '@/lib/nutrition/open-food-facts';
+import { cn } from '@/lib/utils';
 import { Sheet } from '@/components/ui/sheet';
 import { Counter } from '@/components/motion/counter';
 import { toast } from '@/components/ui/toast';
@@ -24,8 +28,10 @@ export function FoodSheet() {
   const close = useLogger((s) => s.close);
   // Keep the last request while the sheet animates away.
   const [shown, setShown] = useState<FoodRequest | null>(null);
-  if (request && request !== shown) setShown(request);
-  return shown ? <FoodSheetBody key={`${shown.start}-${shown.meal}-${shown.date}-${shown.log?.id ?? ''}`} open={!!request} request={shown} onClose={close} /> : null;
+  const [opened, setOpened] = useState(0);
+  // Each opening starts fresh, even for the same meal.
+  if (request && request !== shown) { setShown(request); setOpened(opened + 1); }
+  return shown ? <FoodSheetBody key={opened} open={!!request} request={shown} onClose={close} /> : null;
 }
 
 function FoodSheetBody({ open, request, onClose }: { open: boolean; request: FoodRequest; onClose: () => void }) {
@@ -51,6 +57,8 @@ function FoodSheetBody({ open, request, onClose }: { open: boolean; request: Foo
     setQuery('');
     setView('find');
   };
+  const search = useRef<HTMLInputElement>(null);
+  const toSearch = () => { setView('find'); requestAnimationFrame(() => search.current?.focus({ preventScroll: true })); };
   const back = !editing && view !== request.start && view !== 'find';
   const list = (items: FoodItem[]) => <ul className="ledger">{items.map((f) => <li key={f.id}><FoodRow food={f} onPick={() => pick(f)} /></li>)}</ul>;
 
@@ -58,44 +66,43 @@ function FoodSheetBody({ open, request, onClose }: { open: boolean; request: Foo
     <Sheet open={open} onClose={onClose} tall title={editing ? 'Edit food' : TITLES[view]}
       footer={!editing && view === 'find' ? (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-[15px] text-ink-2">{mealLabel} so far <span className="ml-1 text-[22px] text-ink"><Counter value={total} label={`${Math.round(total)} kilocalories`} /></span> kcal</p>
+          <p className="text-[0.9375rem] text-ink-2">{mealLabel} so far <span className="ml-1 text-[1.375rem] text-ink"><Counter value={total} label={`${Math.round(total)} kilocalories`} /></span> kcal</p>
           <button type="button" className="btn-quiet" onClick={onClose}>Done</button>
         </div>
       ) : undefined}>
-      {back && <button type="button" onClick={() => setView('find')} className="-mt-2 mb-2 flex min-h-11 items-center gap-1.5 font-semibold"><ArrowLeft size={18} /> Back to search</button>}
+      {back && <button type="button" onClick={toSearch} className="-mt-2 mb-2 flex min-h-11 items-center gap-1.5 font-semibold"><ArrowLeft size={18} /> Back to search</button>}
 
       {view === 'find' && (
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <label className="relative block">
             <span className="sr-only">Search foods</span>
             <Search size={20} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-2" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Roti, dal, eggs, banana…" className="field pl-11" enterKeyHint="search" />
+            <input ref={search} type="search" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Roti, dal, eggs, banana…" className="field pl-11" enterKeyHint="search" />
           </label>
           {query.trim().length < 2 && (
-            <div className="grid grid-cols-4 gap-2">
+            <div className={cn('grid gap-2', ACCOUNTS_ENABLED ? 'grid-cols-4' : 'grid-cols-3')}>
               <Source Icon={ScanBarcode} label="Barcode" onClick={() => setView('scan')} />
-              <Source Icon={Camera} label="Photo" onClick={() => setView('photo')} />
+              {ACCOUNTS_ENABLED && <Source Icon={Camera} label="Photo" onClick={() => setView('photo')} />}
               <Source Icon={ChefHat} label="Recipes" onClick={() => setView('recipes')} />
               <Source Icon={PenLine} label="New" onClick={() => setView('create')} />
             </div>
           )}
           {query.trim().length >= 2 ? (
-            results.length > 0 ? list(results) : (
-              <div className="grid justify-items-start gap-3">
-                <p>Nothing called “{query.trim()}” yet.</p>
-                <button type="button" className="btn-quiet" onClick={() => setView('create')}>Add it as a new food</button>
-              </div>
-            )
+            <div className="grid gap-5">
+              {results.length > 0 ? list(results) : <p>Nothing called “{query.trim()}” in your foods yet.</p>}
+              <Online key={query.trim().toLowerCase()} query={query.trim()} onPick={pick} />
+              <button type="button" className="btn-quiet" onClick={() => setView('create')}>Add “{query.trim().slice(0, 30)}” as a new food</button>
+            </div>
           ) : (
             <>
-              {saved.length > 0 && <section><h3 className="heading text-[17px]">Saved</h3>{list(saved)}</section>}
-              {recent.length > 0 && <section><h3 className="heading text-[17px]">Recent</h3>{list(recent)}</section>}
+              {saved.length > 0 && <section className="min-w-0"><h3 className="heading text-[1.0625rem]">Saved</h3>{list(saved)}</section>}
+              {recent.length > 0 && <section className="min-w-0"><h3 className="heading text-[1.0625rem]">Recent</h3>{list(recent)}</section>}
               {saved.length + recent.length === 0 && <p className="text-ink-2">Foods you log show up here, so the second time takes one tap.</p>}
             </>
           )}
         </div>
       )}
-      {view === 'scan' && <BarcodeScanner onFood={pick} onLabel={() => setView('photo')} onCreate={() => setView('create')} />}
+      {view === 'scan' && <BarcodeScanner onFood={pick} onLabel={ACCOUNTS_ENABLED ? () => setView('photo') : undefined} onCreate={() => setView('create')} />}
       {view === 'photo' && <AiFoodLogger date={request.date} onLogged={() => done('Added')} />}
       {view === 'create' && <CreateFood name={query.trim()} onFood={pick} />}
       {view === 'recipes' && <Recipes onPick={pick} />}
@@ -113,8 +120,33 @@ function foodFromLog(log: NonNullable<FoodRequest['log']>): FoodItem {
   };
 }
 
+/** Packaged foods by name. Asks first: the words leave the device, and the service is slow to hammer. */
+function Online({ query, onPick }: { query: string; onPick: (food: FoodItem) => void }) {
+  const { addFoodItem, foodItems } = useCalorieStore();
+  const [found, setFound] = useState<OnlineSearch | 'busy' | null>(null);
+  const look = async () => { setFound('busy'); setFound(await searchOnline(query)); };
+  const choose = (food: NewFood) => onPick(foodItems.find((f) => f.source_id === food.source_id) ?? addFoodItem(food));
+  if (found === null) return <button type="button" className="btn-quiet" onClick={() => void look()}><Globe size={18} /> Search packaged foods online</button>;
+  if (found === 'busy') return <p role="status" className="text-ink-2">Searching Open Food Facts…</p>;
+  if (found.status === 'offline') return <p role="status" className="text-ink-2">Couldn’t reach the online food list. <button type="button" className="min-h-11 font-semibold text-ink underline underline-offset-4" onClick={() => void look()}>Try again</button></p>;
+  return (
+    <section>
+      <h3 className="heading text-[1.0625rem]">Online</h3>
+      {found.foods.length === 0 ? <p className="text-ink-2">Nothing there either.</p> : (
+        <ul className="ledger">{found.foods.map((food) => (
+          <li key={`${food.source_id}-${food.name}`}><button type="button" onClick={() => choose(food)} className="ledger-row">
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{food.name}</span><span className="block truncate text-[0.875rem] text-ink-2">{[food.brand, `per 100 ${food.serving_unit}`].filter(Boolean).join(' · ')}</span></span>
+            <span className="num text-[1.1875rem]">{food.calories_per_serving}</span>
+          </button></li>
+        ))}</ul>
+      )}
+      <p className="mt-2 text-[0.875rem] text-ink-2">From <a className="underline underline-offset-2" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>. Anyone can add to it, so check the label.</p>
+    </section>
+  );
+}
+
 function Source({ Icon, label, onClick }: { Icon: React.ElementType; label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="card grid h-[76px] place-items-center content-center gap-1.5 text-[14px] font-semibold transition-[scale] active:scale-95"><Icon size={23} strokeWidth={1.9} />{label}</button>;
+  return <button type="button" onClick={onClick} className="card grid h-[76px] place-items-center content-center gap-1.5 text-[0.875rem] font-semibold transition-[scale] active:scale-95"><Icon size={23} strokeWidth={1.9} />{label}</button>;
 }
 
 function FoodRow({ food, onPick }: { food: FoodItem; onPick: () => void }) {
@@ -123,9 +155,9 @@ function FoodRow({ food, onPick }: { food: FoodItem; onPick: () => void }) {
     <button type="button" onClick={onPick} className="ledger-row">
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{food.name}</span>
-        <span className="block truncate text-[14px] text-ink-2">{[food.brand, food.serving_description || `per ${food.serving_size} ${food.serving_unit}`].filter(Boolean).join(' · ')}</span>
+        <span className="block truncate text-[0.875rem] text-ink-2">{[food.brand, food.serving_description || `per ${food.serving_size} ${food.serving_unit}`].filter(Boolean).join(' · ')}</span>
       </span>
-      <span className="num text-[19px]">{estimatePrefix(food.is_estimated)}{each ?? Math.round(food.calories_per_serving)}</span>
+      <span className="num text-[1.1875rem]">{estimatePrefix(food.is_estimated)}{each ?? Math.round(food.calories_per_serving)}</span>
     </button>
   );
 }
@@ -145,12 +177,12 @@ function Recipes({ onPick }: { onPick: (food: FoodItem) => void }) {
           return (
             <li key={r.id} className="py-2">
               <button type="button" disabled={!item} onClick={() => item && onPick(item)} className="ledger-row">
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="text-[14px] text-ink-2">{count} {count === 1 ? 'ingredient' : 'ingredients'}</span></span>
-                {item && <span className="num text-[19px]">{Math.round(item.calories_per_serving)}<span className="text-[14px] text-ink-2"> / 100 {item.serving_unit}</span></span>}
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="text-[0.875rem] text-ink-2">{count} {count === 1 ? 'ingredient' : 'ingredients'}</span></span>
+                {item && <span className="num text-[1.1875rem]">{Math.round(item.calories_per_serving)}<span className="text-[0.875rem] text-ink-2"> / 100 {item.serving_unit}</span></span>}
               </button>
               <div className="flex gap-2">
                 <button type="button" className="btn-quiet" onClick={() => setBuilder({ id: r.id })}>Edit</button>
-                <button type="button" className="btn-quiet text-flare" onClick={() => { if (confirm(`Delete ${r.name}? Meals you already logged stay.`)) removeRecipe(r.id); }}>Delete</button>
+                <button type="button" className="btn-quiet text-flare" onClick={async () => { if (await confirmSheet({ title: `Delete ${r.name}?`, body: 'Meals you already logged stay.', yes: 'Delete recipe' })) removeRecipe(r.id); }}>Delete</button>
               </div>
             </li>
           );

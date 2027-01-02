@@ -29,7 +29,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <Lift />
       <End />
       <div className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-        <button type="button" onClick={onStart} className="mx-auto flex h-14 w-full max-w-sm items-center justify-center rounded-xl bg-[#260916] text-[17px] font-bold text-white shadow-[0_14px_34px_-10px_rgb(0_0_0/0.7),inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/12 transition-[scale] active:scale-[0.97]">Set up, about a minute</button>
+        <button type="button" onClick={onStart} className="mx-auto flex h-14 w-full max-w-sm items-center justify-center rounded-xl bg-[#260916] text-[1.0625rem] font-bold text-white shadow-[0_14px_34px_-10px_rgb(0_0_0/0.7),inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/12 transition-[scale] active:scale-[0.97]">Set up, about a minute</button>
       </div>
     </div>
   );
@@ -47,7 +47,7 @@ function Pour() {
       </div>
       <div className="my-auto">
         {wet ? <p className="title text-[clamp(58px,18.5vw,190px)] leading-[0.86]">Eat.<br />Train.<br />Feel it.</p> : <h1 className="title text-[clamp(58px,18.5vw,190px)] leading-[0.86]">Eat.<br />Train.<br />Feel it.</h1>}
-        <p className="mt-6 max-w-[32ch] text-[18px] font-medium">Food and training in one log. It works without signal and without an account.</p>
+        <p className="mt-6 max-w-[32ch] text-[1.125rem] font-medium">Food and training in one log. It works without signal and without an account.</p>
       </div>
     </div>
   );
@@ -55,7 +55,7 @@ function Pour() {
     <section ref={section} className="h-[190dvh]">
       <div className="sticky top-0 h-dvh overflow-hidden bg-[radial-gradient(130%_80%_at_30%_0%,#7d1a41,var(--brand)_45%,var(--brand-deep))]">
         <Tank level={level} color="--hi" submerged={under} />
-        <div className="relative">{text(false)}</div>
+        <div className="relative [text-shadow:0_2px_14px_rgb(54_8_25/0.45)]">{text(false)}</div>
         <div ref={under} aria-hidden inert className="pointer-events-none absolute inset-0 text-on-hi" style={{ clipPath: 'inset(100% 0 0 0)' }}>{text(true)}</div>
       </div>
     </section>
@@ -90,7 +90,7 @@ function Plate() {
   return (
     <section ref={section} className="h-[300dvh] bg-[linear-gradient(#ed4839,var(--hi)_18%)] text-on-hi">
       <div className="sticky top-0 mx-auto flex h-dvh max-w-5xl flex-col justify-center gap-7 px-6 pb-24 lg:flex-row lg:items-center lg:gap-16">
-        <ScrollSentence progress={progress} from={0} to={0.62} className="text-[clamp(34px,9.6vw,68px)] leading-[0.98] lg:flex-1">Scan it, snap it or hold to pour. The day adds itself up.</ScrollSentence>
+        <ScrollSentence progress={progress} from={0} to={0.62} className="text-[clamp(34px,9.6vw,68px)] leading-[0.98] lg:flex-1">Scan it, search it or hold to pour. The day adds itself up.</ScrollSentence>
         <div className="lg:w-[400px]">
           <PumpFace className="grid gap-3">
             <FaceRow label="Eaten" value={sum(1)} unit="kcal" big />
@@ -173,7 +173,7 @@ function End() {
   const { scrollYProgress } = useScroll({ target: section, offset: ['start end', 'end end'] });
   const [level, setLevel] = useState(calm ? 0.6 : 0.05);
   useMotionValueEvent(scrollYProgress, 'change', (p) => setLevel(Math.round((0.05 + p * 0.6) * 40) / 40));
-  const text = <div className="flex h-dvh flex-col justify-center px-6 pb-28 text-center"><p className="title mx-auto max-w-[9ch] text-[clamp(56px,17vw,170px)] leading-[0.88]">Fill up.</p><p className="mx-auto mt-5 max-w-[30ch] text-[18px] font-medium">Private on your device, and ready offline.</p></div>;
+  const text = <div className="flex h-dvh flex-col justify-center px-6 pb-28 text-center"><p className="title mx-auto max-w-[9ch] text-[clamp(56px,17vw,170px)] leading-[0.88]">Fill up.</p><p className="mx-auto mt-5 max-w-[30ch] text-[1.125rem] font-medium">Private on your device, and ready offline.</p></div>;
   return (
     <section ref={section} className="relative h-dvh overflow-hidden bg-brand">
       <Tank level={level} color="--hi" submerged={under} />

@@ -10,9 +10,10 @@
 // Retroactive logs/weights are picked up automatically on recompute; the
 // window bound (28 days) keeps dashboard renders cheap.
 // =============================================
-import { addDays, parseISO, subDays } from 'date-fns';
+import { addDays, differenceInYears, parseISO, subDays } from 'date-fns';
 import { calculateDailyNutrition } from './nutrition';
 import {
+  ADULT_AGE,
   ENERGY_WINDOW_DAYS,
   MIN_INTAKE_KCAL_PER_DAY,
   assessDataQuality,
@@ -132,7 +133,8 @@ export function deriveEnergyState(input: EnergyDerivationInput): EnergyState {
   const today = input.today ?? toDateString();
   const todayDate = parseISO(today);
   const windowDays: string[] = [];
-  for (let i = ENERGY_WINDOW_DAYS - 1; i >= 0; i--) {
+  // Whole days only: today's food isn't finished, and counting it would read as eating less.
+  for (let i = ENERGY_WINDOW_DAYS; i >= 1; i--) {
     windowDays.push(toDateString(subDays(todayDate, i)));
   }
   const windowStart = windowDays[0];
@@ -147,7 +149,7 @@ export function deriveEnergyState(input: EnergyDerivationInput): EnergyState {
   const averageIntakeKcal = validDays.length > 0 ? average(validDays.map((d) => d.kcal)) : 0;
 
   // Weight trend over the window (local calendar days, no UTC shifting).
-  const windowWeights = metrics.filter((m) => m.date >= windowStart && m.date <= windowEnd);
+  const windowWeights = metrics.filter((m) => m.date >= windowStart && m.date <= today);
   const trend = calculateWeightTrend(windowWeights);
 
   const quality = assessDataQuality({
@@ -164,7 +166,8 @@ export function deriveEnergyState(input: EnergyDerivationInput): EnergyState {
   });
 
   const sortedHistory = [...history].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const lastChange = sortedHistory[0] ?? null;
+  // A new weekly pace is recorded too, but only a new target restarts the seven-day wait.
+  const lastChange = sortedHistory.find((h) => h.new_target !== h.previous_target) ?? null;
   const rateKgPerWeek = resolveTargetRate(profile.goal, profile.target_rate_kg_per_week);
 
   if (!gated) {
@@ -188,9 +191,9 @@ export function deriveEnergyState(input: EnergyDerivationInput): EnergyState {
       lastChange,
       explanation: {
         reasons: [
-          `Using your starting estimate — needs ${Math.max(0, 10 - validDays.length)} more logged nutrition days, ` +
-            `${Math.max(0, 5 - trend.observationsUsed)} more weigh-ins, ` +
-            `and trend coverage of ${Math.max(0, 14 - trend.spanDays)} more days.`,
+          `Using your starting estimate until there is more to go on: ${[
+            [10 - validDays.length, 'day of food', 'days of food'], [5 - trend.observationsUsed, 'weigh-in', 'weigh-ins'], [14 - trend.spanDays, 'day between the first and last weigh-in', 'days between the first and last weigh-in'],
+          ].filter(([n]) => (n as number) > 0).map(([n, one, many]) => `${n} more ${n === 1 ? one : many}`).join(', ')}.`,
         ],
         activated: false,
       },
@@ -206,7 +209,9 @@ export function deriveEnergyState(input: EnergyDerivationInput): EnergyState {
     weightObservations: trend.observationsUsed,
     trendSpanDays: trend.spanDays,
   });
-  const adaptiveTarget = calculateAdaptiveTarget(maintenance.estimate, profile.goal, profile.target_rate_kg_per_week);
+  const age = differenceInYears(todayDate, parseISO(profile.date_of_birth));
+  const goal = age < ADULT_AGE ? 'maintain' : profile.goal;
+  const adaptiveTarget = calculateAdaptiveTarget(maintenance.estimate, goal, profile.target_rate_kg_per_week);
 
   const alreadyCurrent = adaptiveTarget.target === profile.daily_calorie_target;
   const cadenceOk = !lastChange || daysSince(lastChange.date, today) >= 7;

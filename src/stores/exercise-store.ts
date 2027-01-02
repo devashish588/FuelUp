@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Exercise, Workout, WorkoutExercise, ExerciseSet } from '@/lib/types';
 import { EXERCISE_DATABASE } from '@/lib/constants/exercise-database';
-import { bestsFrom, lastSets } from '@/lib/exercise/records';
+import { bestsFrom, isFilled, lastSets, measureOf } from '@/lib/exercise/records';
 import { summarizeExerciseSessions, type SessionSummary } from '@/lib/exercise/progression';
 import { generateId, toDateString } from '@/lib/utils';
 import { calculateWorkoutDurationMinutes } from '@/lib/calculations/workout';
@@ -33,8 +33,13 @@ interface ExerciseState {
   lastError: string | null;
   load: (ownerId: string) => Promise<void>;
   startWorkout: (name: string, plan?: PlannedExercise[]) => void;
-  /** Saves ticked sets (or, if nothing was ticked, sets with reps). Null when there is nothing to save. */
-  finishWorkout: () => Workout | null;
+  /** Open a finished workout to correct it, or a blank one for a day gone by. Saved with finishWorkout. */
+  editWorkout: (workout?: Workout) => void;
+  updateWorkout: (updates: Partial<Pick<Workout, 'name' | 'date' | 'duration_minutes' | 'notes'>>) => void;
+  /** Saves ticked sets (or, if nothing was ticked, filled-in sets). Null when there is nothing to save. */
+  finishWorkout: (minutes?: number) => Workout | null;
+  /** Put a deleted workout back. */
+  restoreWorkout: (workout: Workout) => void;
   removeWorkout: (id: string) => void;
   cancelWorkout: () => void;
   addExerciseToWorkout: (exerciseId: string) => void;
@@ -49,6 +54,12 @@ interface ExerciseState {
   /** True when the active workout already contains this exercise (dup guard). */
   hasExerciseInWorkout: (exerciseId: string) => boolean;
   addCustomExercise: (exercise: Omit<Exercise, 'id' | 'created_at' | 'created_by'>) => Exercise;
+}
+
+/** The same time of day on another date. */
+function onDate(iso: string, date: string): string {
+  const time = new Date(iso), [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d, time.getHours(), time.getMinutes()).toISOString();
 }
 
 const initExercises = (): Exercise[] =>
@@ -87,12 +98,13 @@ export const useExerciseStore = create<ExerciseState>()(
           const weId = generateId();
           // Start from what was lifted last time; the plan supplies the rest.
           const last = lastSets(workouts, p.exercise_id);
+          const load = measureOf(exercise) === 'load';
           const sets = Array.from({ length: Math.max(1, p.sets) }, (_, i): ExerciseSet => {
             const previous = last[i] ?? last[last.length - 1];
             return {
               id: generateId(), workout_exercise_id: weId, set_number: i + 1,
-              weight_kg: previous?.weight_kg ?? null, reps: previous?.reps ?? (parseInt(p.reps) || null),
-              duration_seconds: null, distance_km: null, is_warmup: false, is_pr: false, rpe: null, created_at: now,
+              weight_kg: previous?.weight_kg ?? null, reps: previous?.reps ?? (load ? parseInt(p.reps) || null : null),
+              duration_seconds: previous?.duration_seconds ?? null, distance_km: previous?.distance_km ?? null, is_warmup: false, is_pr: false, rpe: null, created_at: now,
             };
           });
           return [{ id: weId, workout_id: id, exercise_id: exercise.id, exercise, sort_order: order, notes: '', sets, created_at: now }];
@@ -114,41 +126,56 @@ export const useExerciseStore = create<ExerciseState>()(
         });
       },
 
-      finishWorkout: () => {
+      editWorkout: (workout) => {
+        const now = new Date();
+        const base: Workout = workout ?? {
+          id: generateId(), user_id: LOCAL_OWNER_ID, name: 'Workout', date: toDateString(new Date(now.getTime() - 86_400_000)), start_time: now.toISOString(),
+          end_time: null, duration_minutes: 45, calories_burned: null, notes: '', exercises: [], created_at: now.toISOString(),
+        };
+        set({ activeWorkout: { ...base, editing: true, exercises: base.exercises.map((we) => ({ ...we, sets: we.sets.map((st) => ({ ...st, done: true })) })) } });
+      },
+
+      updateWorkout: (updates) => set((s) => (s.activeWorkout ? { activeWorkout: { ...s.activeWorkout, ...updates } } : s)),
+
+      finishWorkout: (minutes) => {
         const active = get().activeWorkout;
         if (!active) return null;
         const now = new Date().toISOString();
+        // A corrected workout keeps its time of day, on whichever date it was moved to.
+        const start = active.editing ? onDate(active.start_time, active.date) : active.start_time;
+        const duration = active.editing ? active.duration_minutes : minutes ?? calculateWorkoutDurationMinutes(start, now);
         const ticked = active.exercises.some((we) => we.sets.some((st) => st.done));
-        const before = bestsFrom(get().workouts);
+        const before = bestsFrom(get().workouts.filter((w) => w.id !== active.id && (!active.editing || w.start_time < start)));
         const exercises = active.exercises.flatMap((we, sort_order) => {
           const best = before.get(we.exercise_id);
           const sets = we.sets
-            .filter((st) => (ticked ? st.done : true) && (st.reps ?? 0) > 0)
+            .filter((st) => (ticked ? st.done : true) && isFilled(st))
             .map((st, i): ExerciseSet => {
               const saved = { ...st };
               delete saved.done;
-              const weight = st.weight_kg ?? 0;
-              return { ...saved, set_number: i + 1, is_pr: !!best && !st.is_warmup && (weight > best.weight || (weight === best.weight && st.reps! > best.reps)) };
+              const weight = st.weight_kg ?? 0, reps = st.reps ?? 0;
+              return { ...saved, set_number: i + 1, is_pr: !!best && !st.is_warmup && reps > 0 && (weight > best.weight || (weight === best.weight && reps > best.reps)) };
             });
           return sets.length > 0 ? [{ ...we, sets, sort_order }] : [];
         });
         if (exercises.length === 0) return null;
         const finished: Workout = {
-          id: active.id, user_id: active.user_id, name: active.name, date: active.date, start_time: active.start_time, calories_burned: active.calories_burned,
-          notes: active.notes, created_at: active.created_at, exercises, end_time: now, duration_minutes: calculateWorkoutDurationMinutes(active.start_time, now),
+          id: active.id, user_id: active.user_id, name: active.name.trim() || 'Workout', date: active.date, start_time: start, calories_burned: active.calories_burned,
+          notes: active.notes, created_at: active.created_at, exercises, duration_minutes: duration,
+          end_time: duration === null ? now : new Date(new Date(start).getTime() + duration * 60_000).toISOString(),
         };
-        set((s) => ({ workouts: [...s.workouts, finished], activeWorkout: null }));
+        set({ activeWorkout: null });
+        get().restoreWorkout(finished);
+        return finished;
+      },
+
+      restoreWorkout: (workout) => {
+        set((s) => ({ workouts: [...s.workouts.filter((w) => w.id !== workout.id), workout] }));
         const ownerId = get().ownerId;
         if (ownerId) {
-          const setsByExercise: Record<string, ExerciseSet[]> = {};
-          for (const we of finished.exercises) setsByExercise[we.id] = we.sets;
-          writeThrough(
-            saveFinishedWorkout(ownerId, { workout: finished, exercises: finished.exercises, setsByExercise }),
-            'workout',
-            (message) => set({ lastError: message })
-          );
+          const setsByExercise = Object.fromEntries(workout.exercises.map((we) => [we.id, we.sets]));
+          writeThrough(saveFinishedWorkout(ownerId, { workout, exercises: workout.exercises, setsByExercise }), 'workout', (message) => set({ lastError: message }));
         }
-        return finished;
       },
 
       removeWorkout: (id) => {
@@ -165,15 +192,22 @@ export const useExerciseStore = create<ExerciseState>()(
           // Wiki MVP: adding twice (double-tap, re-open) must not duplicate.
           if (s.activeWorkout.exercises.some((we) => we.exercise_id === exerciseId)) return s;
           const exercise = s.exercises.find((e) => e.id === exerciseId);
+          const weId = generateId(), created_at = new Date().toISOString();
+          // What was done last time, ready to change; one blank set the first time.
+          const last = lastSets(s.workouts, exerciseId);
+          const sets = (last.length > 0 ? last : [null]).map((previous, i): ExerciseSet => ({
+            id: generateId(), workout_exercise_id: weId, set_number: i + 1, weight_kg: previous?.weight_kg ?? null, reps: previous?.reps ?? null,
+            duration_seconds: previous?.duration_seconds ?? null, distance_km: previous?.distance_km ?? null, is_warmup: false, is_pr: false, rpe: null, created_at,
+          }));
           const we: WorkoutExercise = {
-            id: generateId(),
+            id: weId,
             workout_id: s.activeWorkout.id,
             exercise_id: exerciseId,
             exercise,
             sort_order: s.activeWorkout.exercises.length,
             notes: '',
-            sets: [],
-            created_at: new Date().toISOString(),
+            sets,
+            created_at,
           };
           return { activeWorkout: { ...s.activeWorkout, exercises: [...s.activeWorkout.exercises, we] } };
         });
@@ -190,7 +224,9 @@ export const useExerciseStore = create<ExerciseState>()(
               workout_exercise_id: workoutExerciseId,
               created_at: new Date().toISOString(),
             };
-            return { ...we, sets: [...we.sets, newSet] };
+            // Warm-ups come first.
+            const at = newSet.is_warmup ? we.sets.filter((st) => st.is_warmup).length : we.sets.length;
+            return { ...we, sets: [...we.sets.slice(0, at), newSet, ...we.sets.slice(at)].map((st, i) => ({ ...st, set_number: i + 1 })) };
           });
           return { activeWorkout: { ...s.activeWorkout, exercises } };
         });

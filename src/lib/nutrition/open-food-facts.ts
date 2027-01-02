@@ -1,5 +1,6 @@
 // Packaged foods by barcode, from Open Food Facts (ODbL: attribution required,
-// shown wherever a looked-up food is). Only the barcode leaves the device.
+// shown wherever a looked-up food is). Only the barcode, or the words someone chose to
+// search online, leaves the device.
 import type { FoodItem } from '@/lib/types';
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product/';
@@ -77,6 +78,36 @@ export async function lookupBarcode(barcode: string, fetcher: typeof fetch = fet
     if (!response.ok) return { status: 'offline' };
     const body = (await response.json()) as { status?: number; product?: Record<string, unknown> };
     return body.product ? foodFromProduct(barcode, body.product) : { status: 'missing' };
+  } catch {
+    return { status: 'offline' };
+  }
+}
+
+export type OnlineSearch = { status: 'ok'; foods: NewFood[] } | { status: 'offline' };
+
+/** Packaged foods by name. Called when someone asks for it, not on every keystroke: the service allows few searches a minute. */
+export async function searchOnline(query: string, fetcher: typeof fetch = fetch): Promise<OnlineSearch> {
+  try {
+    const params = new URLSearchParams({ search_terms: query.slice(0, 100), search_simple: '1', action: 'process', json: '1', page_size: '24', fields: `code,${FIELDS}` });
+    const ask = () => fetcher(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, { signal: AbortSignal.timeout(12000), credentials: 'omit' });
+    let response = await ask();
+    // The search is often briefly busy. One patient retry usually gets through.
+    if (response.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      response = await ask();
+    }
+    if (!response.ok) return { status: 'offline' };
+    const body = (await response.json()) as { products?: Record<string, unknown>[] };
+    const seen = new Set<string>();
+    const foods = (body.products ?? []).flatMap((product) => {
+      const result = foodFromProduct(String(product.code ?? ''), product);
+      if (result.status !== 'found') return [];
+      const key = `${result.food.name}|${result.food.brand}|${result.food.calories_per_serving}`.toLowerCase();
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [result.food];
+    });
+    return { status: 'ok', foods };
   } catch {
     return { status: 'offline' };
   }

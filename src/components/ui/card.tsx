@@ -10,7 +10,7 @@ export function Section({ title, action, children, className }: { title: string;
   return (
     <section className={cn('settle', className)}>
       <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
-        <h2 className="heading text-[19px]">{title}</h2>
+        <h2 className="heading text-[1.1875rem]">{title}</h2>
         {action}
       </div>
       {children}

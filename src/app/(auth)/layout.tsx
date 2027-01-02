@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <Wordmark />
       {children}
       {ACCOUNTS_ENABLED && (
-      <p className="text-[15px] text-ink-2">
+      <p className="text-[0.9375rem] text-ink-2">
         An account backs up your log and syncs it between devices.{' '}
         <Link href="/" className="font-semibold text-ink underline underline-offset-4">Use FuelUp without one</Link>
       </p>
